@@ -3,6 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Corner {
+    #[default]
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl Corner {
+    pub const ALL: [Self; 4] = [Self::TopLeft, Self::TopRight, Self::BottomLeft, Self::BottomRight];
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DropConfig {
@@ -10,6 +24,18 @@ pub struct DropConfig {
     pub edit: bool,
     #[serde(deserialize_with = "deserialize_scale")]
     pub percent: f32,
+    pub keep_files: bool,
+    pub shadow: bool,
+    pub rounded: bool,
+    pub radius: u16,
+    pub allow_overlap: bool,
+    pub repulsion: u16,
+    pub corner: Corner,
+    pub vertical_first: bool,
+    #[serde(deserialize_with = "positive")]
+    pub dwell_radius: u16,
+    #[serde(deserialize_with = "positive")]
+    pub dwell_ms: u16,
 }
 
 impl Default for DropConfig {
@@ -17,12 +43,26 @@ impl Default for DropConfig {
         Self {
             enabled: false,
             edit: false,
-            percent: 20.0,
+            percent: 30.0,
+            keep_files: false,
+            shadow: true,
+            rounded: true,
+            radius: 8,
+            allow_overlap: false,
+            repulsion: 8,
+            corner: Corner::TopLeft,
+            vertical_first: false,
+            dwell_radius: 12,
+            dwell_ms: 500,
         }
     }
 }
 
 impl DropConfig {
+    pub(crate) fn spacing(self) -> i32 {
+        if self.allow_overlap { 0 } else { self.repulsion.into() }
+    }
+
     pub fn instant(self) -> bool {
         self.enabled && !self.edit
     }
@@ -32,6 +72,10 @@ impl DropConfig {
         let value: f32 = text.strip_suffix(['%', '％']).unwrap_or(text).trim().parse().ok()?;
         (value > 0.0 && value <= 100.0).then_some(value)
     }
+}
+
+fn positive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+    Ok(u16::deserialize(d)?.max(1))
 }
 
 fn deserialize_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
@@ -49,8 +93,22 @@ mod tests {
     fn drop_modes_and_scale_roundtrip() {
         let mut config = Config::default();
         assert!(!config.drop.instant() && !config.drop.edit);
-        assert_eq!(config.drop.percent, 20.);
+        assert_eq!(config.drop.percent, 30.);
+        assert!(!config.drop.keep_files && config.drop.shadow && config.drop.rounded);
+        assert_eq!((config.drop.dwell_radius, config.drop.dwell_ms), (12, 500));
         config.drop.enabled = true;
+        config.drop.keep_files = true;
+        assert!(!config.drop.allow_overlap);
+        assert_eq!(config.drop.repulsion, 8);
+        config.drop.allow_overlap = true;
+        config.drop.repulsion = 14;
+        config.drop.shadow = false;
+        config.drop.rounded = false;
+        config.drop.radius = 15;
+        config.drop.corner = Corner::BottomRight;
+        config.drop.vertical_first = true;
+        config.drop.dwell_ms = 800;
+        config.drop.dwell_radius = 6;
         assert!(config.drop.instant());
         config.drop.edit = true;
         config.drop.percent = 37.5;
@@ -60,7 +118,7 @@ mod tests {
         for bad in ["0", "-5", "101", "'bad'", "nan"] {
             let cfg = Config::parse_with_migrations(&format!("[drop]\nenabled = true\npercent = {bad}"));
             assert!(cfg.drop.enabled);
-            assert_eq!(cfg.drop.percent, 20.);
+            assert_eq!(cfg.drop.percent, 30.);
         }
         assert_eq!(DropConfig::parse(" 25 % "), Some(25.));
         assert_eq!(DropConfig::parse("100％"), Some(100.));

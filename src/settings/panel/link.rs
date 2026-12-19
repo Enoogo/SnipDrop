@@ -39,6 +39,15 @@ fn btn_geom(control: SelRect, text_w: f32, s: f32) -> SelRect {
 /// 按钮行的按钮矩形：绘制与鼠标命中共用这一份几何，保证「看得见的边界 == 点得中的边界」。
 /// 命中测试必须用它——曾经整行可点，按钮外一点就触发（比按钮自身宽得多）。
 pub(super) fn button_rect(panel: &Panel, row: &super::controls::Row) -> SelRect {
+    if row.id == RowId::VarHelp {
+        let d = (28. * panel.scale) as i32;
+        return SelRect {
+            x: row.control.x + row.control.w - d,
+            y: row.rect.y + (row.rect.h - d) / 2,
+            w: d,
+            h: d,
+        };
+    }
     button_geom(panel, row).0
 }
 
@@ -77,7 +86,11 @@ fn paint_button(pixmap: &mut Pixmap, panel: &Panel, btn: SelRect, text: &str, ho
 /// `hovered`：鼠标悬停在按钮上时给强调底色，明确「可点」（悬停在行内空白处不算）。
 pub(super) fn draw_button(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, hovered: bool) {
     let text = fixed_button_text(row.id).unwrap_or_default();
-    paint_button(pixmap, panel, button_rect(panel, row), text, hovered);
+    if row.id == RowId::VarHelp {
+        crate::info::icon(pixmap, button_rect(panel, row), panel.palette.accent);
+    } else {
+        paint_button(pixmap, panel, button_rect(panel, row), text, hovered);
+    }
 }
 
 #[cfg(test)]

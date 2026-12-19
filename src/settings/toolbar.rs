@@ -88,7 +88,7 @@ impl ToolbarGroup {
     }
 
     /// 设置面板每行排几个的上限。实际列数由 `sections::toolbar_columns` 按量宽算：
-    /// 中文 5 列，英文 / 日文自动降到 4 列（issue #151 R6，ADR 0047）。
+    /// 中文 5 列，英文自动降到 4 列（issue #151 R6，ADR 0047）。
     /// 写死列数会让英文标签撑破单元格（`Quick save` 75.7px vs 标签区 55px）。
     pub const MAX_COLUMNS: usize = 5;
 }
@@ -161,7 +161,7 @@ impl ToolbarSlot {
         }
     }
 
-    /// 设置面板行标签（短，工具栏页是多列布局；英文 / 日文用更短的词，见 `i18n` 表注释）。
+    /// 设置面板行标签（短，工具栏页是多列布局；英文用更短的词，见 `i18n` 表注释）。
     pub fn label(self) -> &'static str {
         self.label_key().text()
     }

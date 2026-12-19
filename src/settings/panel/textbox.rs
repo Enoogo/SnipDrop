@@ -16,6 +16,7 @@ use windows::Win32::UI::Input::Ime::{
 
 /// 输入框内的编辑态。
 pub(crate) struct Editing {
+    id: RowId,
     chars: Vec<char>,
     caret: usize,
     all: bool,
@@ -26,6 +27,7 @@ impl Editing {
         let chars: Vec<char> = text.chars().collect();
         Self {
             caret: chars.len(),
+            id: RowId::QuickName,
             chars,
             all: false,
         }
@@ -107,44 +109,35 @@ impl Editing {
     }
 }
 
-/// 开始编辑：取当前生效模板作为初值（未配置时就是遗留命名模板推导出来的那个）。
-fn current(panel: &Panel) -> String {
-    if panel.section == super::controls::Section::Drop {
-        format!("{}%", panel.config.drop.percent)
-    } else {
-        super::savepage::file_name(panel)
-    }
+/// 只有未编辑的数值显示单位。
+fn current(panel: &Panel, id: RowId, editing: bool) -> String {
+    let d = panel.config.drop;
+    let (value, unit) = match id {
+        RowId::DropScale => (d.percent.to_string(), "%"),
+        RowId::DropRadius => (d.radius.to_string(), " px"),
+        RowId::DropRepulsion => (d.repulsion.to_string(), " px"),
+        RowId::DropDwellRadius => (d.dwell_radius.to_string(), " px"),
+        RowId::DropDwellTime => (d.dwell_ms.to_string(), " ms"),
+        _ => return super::savepage::file_name(panel),
+    };
+    if editing { value } else { value + unit }
 }
 
-pub(super) fn begin(panel: &mut Panel) {
-    let text = if panel.section == super::controls::Section::Drop {
-        panel.config.drop.percent.to_string()
-    } else {
-        current(panel)
-    };
-    let mut e = Editing::new(&text);
-    if panel.section == super::controls::Section::Drop {
+pub(super) fn begin(panel: &mut Panel, id: RowId) {
+    let mut e = Editing::new(&current(panel, id, true));
+    e.id = id;
+    if id != RowId::QuickName {
         e.select_all();
     }
     panel.editing = Some(e);
     sync_ime_pos(panel);
 }
 
-/// 结束编辑并写回工作副本：清空模板 = 回到「未配置」（按遗留命名模板推导），
-/// 而不是留一个空串把路径拼成空。
 pub(super) fn commit(panel: &mut Panel) {
-    let Some(e) = panel.editing.take() else {
-        return;
-    };
+    let Some(e) = panel.editing.take() else { return };
     let text = e.value();
-    if panel.section == super::controls::Section::Drop {
-        if panel.config.drop.enabled
-            && let Some(value) = crate::settings::DropConfig::parse(&text)
-            && value != panel.config.drop.percent
-        {
-            panel.config.drop.percent = value;
-            panel.config_dirty = true;
-        }
+    if e.id != RowId::QuickName {
+        super::drop_page::commit(panel, e.id, &text);
         return;
     }
     let next = if text.trim().is_empty() { None } else { Some(text) };
@@ -160,7 +153,7 @@ pub(super) fn sync_ime_pos(panel: &Panel) {
     let Some(e) = panel.editing.as_ref() else {
         return;
     };
-    let Some(row) = template_row(panel) else {
+    let Some(row) = template_row(panel, e.id) else {
         return;
     };
     let s = panel.scale;
@@ -193,15 +186,11 @@ pub(super) fn sync_ime_pos(panel: &Panel) {
     }
 }
 
-/// 当前布局里「路径模板」那一行（IME 锚点与命中都用它）。
-fn template_row(panel: &Panel) -> Option<super::controls::Row> {
+/// 当前编辑行的 IME 锚点。
+fn template_row(panel: &Panel, id: RowId) -> Option<super::controls::Row> {
     let layout = panel.layout();
     layout.items.into_iter().find_map(|it| match it {
-        super::controls::Item::Row(r)
-            if matches!(r.id, RowId::QuickName | RowId::DropScale) && r.kind == RowKind::TextInput =>
-        {
-            Some(r)
-        }
+        super::controls::Item::Row(r) if r.id == id && r.kind == RowKind::TextInput => Some(r),
         _ => None,
     })
 }
@@ -242,14 +231,12 @@ pub(super) fn visible_slice(e: &Editing, inner_w: f32, measure: &dyn Fn(&str) ->
 }
 
 /// 画输入框（供 `savepage::draw` 调用）：圆角底 + 边框（编辑中为强调色）+ 文本 + 光标。
-pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel) {
+pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row) {
     use crate::overlay::shape::rounded_rect;
     let p = panel.palette;
     let s = panel.scale;
-    let Some(row) = template_row(panel) else {
-        return;
-    };
-    let editing = panel.editing.is_some();
+    let edit = panel.editing.as_ref().filter(|e| e.id == row.id);
+    let editing = edit.is_some();
     let border = if editing { p.accent } else { p.border };
     rounded_rect(
         pixmap,
@@ -261,7 +248,7 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel) {
     let size = 15.0 * s;
     let spec = crate::render::text::FontSpec::new(size);
     let pad = (8.0 * s) as i32;
-    let (text, caret_w) = match &panel.editing {
+    let (text, caret_w) = match edit {
         Some(e) => {
             let inner_w = (row.control.w - pad * 2) as f32;
             visible_slice(e, inner_w, &|t| crate::render::text::measure(t, &spec).0)
@@ -269,12 +256,15 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel) {
         // 非编辑态：长模板尾部截断（与「预览」行同一套），否则文字会画出框外压到边框上
         None => {
             let inner_w = (row.control.w - pad * 2) as f32;
-            (super::savepage::fit_tail(&current(panel), inner_w, &spec), 0.0)
+            (
+                super::savepage::fit_tail(&current(panel, row.id, false), inner_w, &spec),
+                0.0,
+            )
         }
     };
     let x = row.control.x + pad;
     let y = row.control.y as f32 + (row.control.h as f32 - size * 1.2) / 2.0;
-    if panel.editing.as_ref().is_some_and(|e| e.all)
+    if edit.is_some_and(|e| e.all)
         && let Some(rect) = tiny_skia::Rect::from_xywh(x as f32, y, caret_w, size * 1.3)
     {
         pixmap.fill_rect(

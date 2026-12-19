@@ -75,15 +75,13 @@ fn update_mode_defaults_and_legacy_migration() {
 #[test]
 fn legacy_shared_modifiers_migrate() {
     let old = "[hotkey]\nscreenshot_key = 0x70\npin_key = 0x72\nmodifiers = 1\n";
-    let cfg: Config = toml::from_str(old).unwrap();
-    let (mut h, _) = (cfg.hotkey.clone(), ());
-    assert_eq!(h.legacy_modifiers, 1, "旧 modifiers 应读入遗留字段");
-    assert_eq!(h.screenshot_modifiers, 0);
-    // 模拟 load() 的迁移逻辑
-    if h.legacy_modifiers != 0 && h.screenshot_modifiers == 0 && h.pin_modifiers == 0 {
-        h.screenshot_modifiers = h.legacy_modifiers;
-        h.pin_modifiers = h.legacy_modifiers;
-    }
+    let h = Config::parse_with_migrations(old).hotkey;
+    assert_eq!(
+        Config::parse_with_migrations("[hotkey]\nscreenshot_key = 112")
+            .hotkey
+            .screenshot_modifiers,
+        0
+    );
     assert_eq!(h.screenshot_modifiers, 1);
     assert_eq!(h.pin_modifiers, 1);
 }
@@ -108,12 +106,12 @@ fn per_key_modifiers_roundtrip() {
     assert!(!text.contains("legacy_modifiers"), "遗留字段不应写入配置：{text}");
 }
 
-/// 再次截图键（issue #118）：默认 Shift+F1；旧配置缺字段时回退默认值，新值能往返。
+/// 再次截图键（issue #118）：默认未设置；旧配置缺字段时回退默认值，新值能往返。
 #[test]
 fn recapture_key_defaults_and_roundtrip() {
     let d = HotkeyConfig::default();
-    assert_eq!(d.recapture_key, 0x70, "默认再次截图键应为 F1");
-    assert_eq!(d.recapture_modifiers, 1 << 2, "默认应带 Shift（= Shift+F1）");
+    assert_eq!(d.recapture_key, 0);
+    assert_eq!(d.recapture_modifiers, 0);
     assert_ne!(
         (d.screenshot_key, d.screenshot_modifiers),
         (d.recapture_key, d.recapture_modifiers),
@@ -121,7 +119,7 @@ fn recapture_key_defaults_and_roundtrip() {
     );
 
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
-    assert_eq!(old.hotkey.recapture_modifiers, 1 << 2, "旧配置应回退默认修饰键");
+    assert_eq!(old.hotkey.recapture_modifiers, 0);
 
     let cfg = Config {
         hotkey: HotkeyConfig {
@@ -151,12 +149,12 @@ fn name_style_roundtrip_and_defaults() {
     assert_eq!(back.name_style.title(), "仅日期");
 }
 
-/// 长截图键（M5）：默认 S；旧配置缺字段时回退默认值，新值能往返。
+/// 长截图键（M5）：默认未设置；旧配置缺字段时回退默认值，新值能往返。
 #[test]
 fn longshot_key_defaults_and_roundtrip() {
-    assert_eq!(HotkeyConfig::default().longshot_key, 0x53, "默认长截图键应为 S");
+    assert_eq!(HotkeyConfig::default().longshot_key, 0);
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
-    assert_eq!(old.hotkey.longshot_key, 0x53, "旧配置应回退默认长截图键");
+    assert_eq!(old.hotkey.longshot_key, 0);
 
     let cfg = Config {
         hotkey: HotkeyConfig {
@@ -173,8 +171,8 @@ fn longshot_key_defaults_and_roundtrip() {
 #[test]
 fn quick_select_keys_defaults_and_roundtrip() {
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
-    assert_eq!(old.hotkey.fullscreen_key, 0x46, "旧配置应回退全屏键 F");
-    assert_eq!(old.hotkey.last_area_key, 0x52, "旧配置应回退上次区域键 R");
+    assert_eq!(old.hotkey.fullscreen_key, 0);
+    assert_eq!(old.hotkey.last_area_key, 0);
 
     let cfg = Config {
         hotkey: HotkeyConfig {

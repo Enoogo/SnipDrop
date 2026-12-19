@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 快速选区键（ADR 0040）：**全屏**（默认 F）与**上次区域**（默认 R）。
+//! 快速选区键（ADR 0040）：**全屏**（默认未设置）与**上次区域**（默认未设置）。
 //!
 //! 两者都只在「当前还没有选区」时生效 —— 已经有选区（尤其已经画了标注）时按下去什么
 //! 也不做，避免误按把正在编辑的内容换掉。贴图编辑模式（ADR 0028，选区锁定）同理不生效。
@@ -88,7 +88,7 @@ impl Overlay {
         remember(sx, sy, sel.w, sel.h);
     }
 
-    /// 全屏键（默认 F）：光标所在显示器的整屏作为选区。
+    /// 全屏键（默认未设置）：光标所在显示器的整屏作为选区。
     pub(super) fn on_select_fullscreen(&mut self) {
         if !self.quick_select_allowed() {
             return;
@@ -102,7 +102,7 @@ impl Overlay {
         }
     }
 
-    /// 上次区域键（默认 R）：复用本次运行里上次框选 / 窗口吸附确定的区域。
+    /// 上次区域键（默认未设置）：复用本次运行里上次框选 / 窗口吸附确定的区域。
     pub(super) fn on_select_last_area(&mut self) {
         if !self.quick_select_allowed() {
             return;

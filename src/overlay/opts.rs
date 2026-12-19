@@ -11,17 +11,17 @@ use crate::theme::Palette;
 pub struct OverlayOpts {
     pub palette: &'static Palette,
     pub tool_keys: crate::settings::ToolKeys,
-    /// 长截图键（默认 S，设置面板可改）。
+    /// 长截图键（默认未设置，设置面板可改）。
     pub longshot_key: u32,
-    /// 全屏键（ADR 0040，默认 F）：光标所在显示器的整屏作为选区。
+    /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区。
     pub fullscreen_key: u32,
-    /// 上次区域键（ADR 0040，默认 R）：复用上次框选区域。
+    /// 上次区域键（ADR 0040，默认未设置）：复用上次框选区域。
     pub last_area_key: u32,
-    /// 保存（另存为对话框）键（OUT-2 / ADR 0041，默认 Ctrl+S）。
+    /// 保存（另存为对话框）键（OUT-2 / ADR 0041，默认未设置）。
     pub save_key: u32,
     /// 保存键修饰键位标志。
     pub save_modifiers: u32,
-    /// 快速保存键（OUT-2 / ADR 0041，默认 Alt+S）。
+    /// 快速保存键（OUT-2 / ADR 0041，默认未设置）。
     pub quick_save_key: u32,
     /// 快速保存键修饰键位标志。
     pub quick_save_modifiers: u32,
@@ -32,9 +32,9 @@ pub struct OverlayOpts {
     pub visibility: crate::settings::ToolbarConfig,
     /// 有未保存标注时取消先确认（OUT-3 / ADR 0027，设置项，issue #120）。
     pub confirm_cancel: bool,
-    /// 贴图键（默认 F3，设置面板可改；ADR 0019：可为鼠标键）。
+    /// 贴图键（默认未设置，设置面板可改；ADR 0019：可为鼠标键）。
     pub pin_key: u32,
-    /// 再次截图键（默认 Shift+F1，issue #118）：截图期间按下，当前画面作新底图重新框选。
+    /// 再次截图键（默认未设置，issue #118）：截图期间按下，当前画面作新底图重新框选。
     pub recapture_key: u32,
     /// 再次截图键修饰键位标志。
     pub recapture_modifiers: u32,

@@ -12,15 +12,15 @@ pub(in crate::i18n) fn app(k: crate::i18n::AppKey) -> &'static str {
 
         PermissionBalloonTitle => "Running with standard permissions",
         PermissionBalloonBody => {
-            "Windows run as administrator may not be captured. Restart as administrator if you need them."
+            "To capture windows from apps running as administrator, restart SnipDrop as administrator."
         }
 
         DialogSaveImage => "Save screenshot",
         DialogPng => "PNG image",
         DialogJpeg => "JPEG image",
         DialogWebp => "WebP image (lossless)",
-        DialogPickFolder => "Choose save folder",
-        DialogPickImage => "Pick a watermark image",
+        DialogPickFolder => "Choose a save folder",
+        DialogPickImage => "Choose a watermark image",
 
         HotkeyNameCapture => "Screenshot",
         HotkeyNamePin => "Pin",

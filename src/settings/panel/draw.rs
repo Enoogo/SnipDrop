@@ -44,14 +44,10 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
         }
     }
     draw_content_header(pixmap, panel);
-    // 「变量说明」浮层（OUT-2 / ADR 0041）：画在所有行之上，避免被后面的行盖掉
-    super::savepage::draw_help(pixmap, panel);
-    // 展开的下拉列表（OUT-2 / ADR 0041）：比行更晚画，才能盖住下面的内容
-    super::savepage::draw_list(pixmap, panel, layout);
-    // 「工具栏」页脚注（文件组全隐时的提醒，EDT-16 R7）
-    super::toolbar_page::draw_hint(pixmap, panel, layout);
-    // 关于页底部退款提示条（SYS-8 后续）
     super::drop_page::draw(pixmap, panel, layout);
+    super::info::draw(pixmap, panel, layout);
+    super::savepage::draw_help(pixmap, panel);
+    super::savepage::draw_list(pixmap, panel, layout);
     // 导航与内容分隔线
     let h = layout.height;
     let nav_w = (NAV_W as f32 * panel.scale) as f32;
@@ -185,7 +181,7 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
         RowKind::Readonly => super::widgets::draw_readonly(pixmap, panel, row),
         RowKind::Button => super::link::draw_button(pixmap, panel, row, hovered),
         // OUT-2 / ADR 0041：路径模板输入框、格式 / 同名下拉、预览行
-        RowKind::TextInput => super::textbox::draw(pixmap, panel),
+        RowKind::TextInput => super::textbox::draw(pixmap, panel, row),
         RowKind::Select => super::savepage::draw(pixmap, panel, row),
     }
 }
@@ -205,14 +201,6 @@ pub(super) fn toggle_label(id: RowId, cfg: &crate::settings::Config) -> Option<&
         }),
         _ => None,
     }
-}
-
-pub(super) fn draw_right_text(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, text: &str) {
-    let size = 16.0 * panel.scale;
-    let (w, _) = dwrite::measure(text, &dwrite::FontSpec::new(size));
-    let x = row.control.x + row.control.w as i32 - w as i32;
-    let y = row.rect.y as f32 + (row.rect.h as f32 - size * 1.2) / 2.0;
-    draw_text(pixmap, x as f32, y, text, size, panel.palette.text_dim);
 }
 
 /// 经 DirectWrite 栅格化文本（位置为左上角物理像素）；其他绘制模块共用。

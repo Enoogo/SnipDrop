@@ -26,7 +26,7 @@ pub enum KeyBind {
     OverlayCombo,
 }
 
-/// 快捷键页的子页签分组（ADR 0041）：20 行平铺太难扫，按「我现在想干什么」分成三组。
+/// 快捷键分为截图、输出、工具和 Drop（ADR 0041、0063）。
 /// 组归元数据表（`KeyRowSpec::group`）唯一决定，布局 / 绘制 / 命中都从表里读。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum KeyGroup {
@@ -36,17 +36,19 @@ pub enum KeyGroup {
     Output,
     /// 工具切换：移动 + 10 个标注工具。
     Tools,
+    Drop,
 }
 
 impl KeyGroup {
     /// 页签顺序即界面顺序。
-    pub const ALL: [KeyGroup; 3] = [KeyGroup::Capture, KeyGroup::Output, KeyGroup::Tools];
+    pub const ALL: [KeyGroup; 4] = [KeyGroup::Capture, KeyGroup::Output, KeyGroup::Tools, KeyGroup::Drop];
 
     pub fn title(self) -> &'static str {
         match self {
             KeyGroup::Capture => K::KeyTabCapture.text(),
             KeyGroup::Output => K::KeyTabOutput.text(),
             KeyGroup::Tools => K::KeyTabTools.text(),
+            KeyGroup::Drop => K::NavDrop.text(),
         }
     }
 }
@@ -196,15 +198,15 @@ mod tests {
             .collect();
         let want: Vec<(&str, String)> = vec![
             // 顺序 = 元数据表顺序 = 各子页签内的界面顺序（ADR 0041）
-            ("截图", "F1".into()),
-            ("再次截图", "Shift+F1".into()),
-            ("全屏", "F".into()),
-            ("上次区域", "R".into()),
-            ("保存", "Ctrl+S".into()),
-            ("快速保存", "Alt+S".into()),
-            ("贴图", "F3".into()),
-            ("贴图边框", "Ctrl+F3".into()),
-            ("长截图", "S".into()),
+            ("截图", "Ctrl+Alt+S".into()),
+            ("再次截图", "未设置".into()),
+            ("全屏", "未设置".into()),
+            ("上次区域", "未设置".into()),
+            ("保存", "未设置".into()),
+            ("快速保存", "未设置".into()),
+            ("贴图", "未设置".into()),
+            ("贴图边框", "未设置".into()),
+            ("长截图", "未设置".into()),
             ("移动", "V".into()),
             ("矩形", "1".into()),
             ("箭头", "2".into()),
@@ -218,6 +220,7 @@ mod tests {
             ("手绘", "0".into()),
             // EDT-23：水印用字母 W（数字键已用完），仍可改
             ("水印", "W".into()),
+            ("清空缩略图", "未设置".into()),
         ];
         assert_eq!(got, want);
     }
@@ -278,7 +281,7 @@ mod tests {
     #[test]
     fn non_key_rows_have_no_spec() {
         let cfg = Config::default();
-        for id in [RowId::ResetKeys, RowId::Widenote, RowId::Autostart] {
+        for id in [RowId::ResetKeys, RowId::DropKeep, RowId::Autostart] {
             assert!(spec(id).is_none(), "{id:?} 不是快捷键行");
             assert_eq!(super::super::conflict_for(&cfg, id, 0x7A, 0), None, "{id:?} 不参与冲突");
         }

@@ -119,11 +119,11 @@ pub struct Overlay {
     fade_step: u32,
     /// 工具切换键配置（M3：数字键 1-5 切换标注工具）。
     tool_keys: crate::settings::ToolKeys,
-    /// 长截图键（覆盖层内按下，默认 S；设置面板可改）。
+    /// 长截图键（覆盖层内按下，默认未设置；设置面板可改）。
     longshot_key: u32,
-    /// 全屏键（ADR 0040，默认 F）：光标所在显示器的整屏作为选区，仅无选区时生效。
+    /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区，仅无选区时生效。
     fullscreen_key: u32,
-    /// 上次区域键（ADR 0040，默认 R）：复用本次运行的上次框选区域，仅无选区时生效。
+    /// 上次区域键（ADR 0040，默认未设置）：复用本次运行的上次框选区域，仅无选区时生效。
     last_area_key: u32,
     /// 再次截图键与修饰键（issue #118）：首屏提示要列它（ADR 0057），键名读配置。
     recapture_key: u32,
@@ -140,7 +140,7 @@ pub struct Overlay {
     cancel_arm: Option<(u32, std::time::Instant)>,
     /// 已弹出的二次确认提示（OUT-3 / issue #120）。
     cancel_hint: Option<cancel_hint::CancelHint>,
-    /// 贴图键（覆盖层内按下贴选区，默认 F3；设置面板可改，ADR 0019）。
+    /// 贴图键（覆盖层内按下贴选区，默认未设置；设置面板可改，ADR 0019）。
     pin_key: u32,
     /// 屏幕吸色（issue #255 / ADR 0055）：移动态下在光标旁显示准心处的色值。
     picker: picker::Picker,

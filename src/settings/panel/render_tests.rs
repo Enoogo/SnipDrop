@@ -87,7 +87,7 @@ fn hotkey_tabs_text_is_visible() {
                 );
                 checked += 1;
             }
-            assert_eq!(checked, KeyGroup::ALL.len(), "应有三个页签");
+            assert_eq!(checked, KeyGroup::ALL.len(), "页签不全");
         }
     }
 }
@@ -299,4 +299,89 @@ fn drop_controls_render_and_respect_master_switch() {
             }
         }
     }
+}
+
+#[test]
+fn drop_fields_edit_independently() {
+    use super::controls::RowId::*;
+    let mut p = panel_for_test(Section::Drop, crate::theme::Theme::Light, KeyGroup::Drop);
+    let row = |id| {
+        p.layout()
+            .items
+            .into_iter()
+            .find_map(|it| match it {
+                Item::Row(r) if r.id == id => Some(r.control),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let rows = [
+        DropEnabled,
+        DropRounded,
+        DropRadius,
+        DropDwellRadius,
+        DropDwellTime,
+        DropKeep,
+        DropShadow,
+        DropCorner,
+        DropOrder,
+        DropOverlap,
+        DropRepulsion,
+    ]
+    .map(row);
+    let click = |p: &mut Panel, i: usize| p.on_click(rows[i].x + 3, rows[i].y + 3);
+    click(&mut p, 0);
+    assert!(p.config.drop.shadow && p.config.drop.rounded && !p.config.drop.allow_overlap);
+    click(&mut p, 9);
+    click(&mut p, 10);
+    assert!(p.editing.is_none());
+    click(&mut p, 9);
+    click(&mut p, 1);
+    click(&mut p, 2);
+    assert!(p.editing.is_none());
+    click(&mut p, 1);
+    for (i, value) in [(2, "15"), (3, "24"), (4, "750"), (3, "0"), (4, "-1"), (10, "17")] {
+        click(&mut p, i);
+        p.editing.as_mut().unwrap().insert_str(value);
+        super::textbox::commit(&mut p);
+    }
+    click(&mut p, 5);
+    click(&mut p, 6);
+    assert!(!p.config.drop.shadow);
+    click(&mut p, 6);
+    for (i, id, n) in [(7, DropCorner, 3), (8, DropOrder, 1)] {
+        click(&mut p, i);
+        let list = super::savepage::list_rect(&p, &p.layout(), id).unwrap();
+        p.on_click(list.x + 9, list.y + 12 + n * 30);
+    }
+    let d = p.config.drop;
+    assert_eq!((d.radius, d.dwell_radius, d.dwell_ms), (15, 24, 750));
+    assert_eq!(d.percent, 30.);
+    assert_eq!(d.repulsion, 17);
+    assert!(d.keep_files && d.shadow && d.rounded && d.vertical_first);
+    assert_eq!(d.corner, crate::settings::Corner::BottomRight);
+}
+
+#[test]
+#[ignore = "writes synthetic panel renders to the build directory, run on its own"]
+fn localized_panel_previews() {
+    use crate::i18n::{self, Lang};
+    let prev = i18n::current();
+    for lang in Lang::ALL {
+        i18n::set_current(lang);
+        for section in Section::ALL {
+            for group in KeyGroup::ALL {
+                let mut p = panel_for_test(section, crate::theme::Theme::Light, group);
+                p.config.drop.enabled = true;
+                p.config.drop.rounded = true;
+                let (pm, _) = paint(&p);
+                pm.save_png(format!("target/panel-{lang:?}-{section:?}-{group:?}.png"))
+                    .unwrap();
+                if section != Section::Hotkeys {
+                    break;
+                }
+            }
+        }
+    }
+    i18n::set_current(prev);
 }

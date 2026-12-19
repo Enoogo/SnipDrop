@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 再次截图（issue #118）：截图过程中再按一次「再次截图」键（默认 `Shift+F1`），
+//! 再次截图（issue #118）：截图过程中再按一次「再次截图」键（默认未设置），
 //! 把覆盖层**当前画面**当作新底图重新框选 —— 用来截取本软件自己的界面
 //! （工具栏、选区、标注都在画面里，见 issue #118 的场景）。
 //!
@@ -25,7 +25,7 @@ use crate::editor::Document;
 /// 与主窗口的 `app::ID_HOTKEY_*` 互不相干，两者按线程归属不会冲突）。
 pub(super) const HOTKEY_ID: i32 = 201;
 
-/// 注册「再次截图」键（默认 `Shift+F1`）。
+/// 注册「再次截图」键（默认未设置）。
 /// 失败静默：这只是截图期间的便利键，被别的程序占用时退化成「取消后重新按截图键」，
 /// 不该弹框打断正在进行的截图（`AIRSNIP_DEBUG=1` 时打印一行）。
 pub(super) fn register(hwnd: HWND, key: u32, modifiers: u32) {

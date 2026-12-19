@@ -77,8 +77,8 @@ impl App {
     /// 应用设置面板的工作副本：写回配置、保存、重注册热键。
     pub fn apply_panel_config(&mut self, cfg: &Config) {
         // 保存格式与目录是运行时记忆（面板里没有对应设置项），不能被面板的旧副本覆盖（OUT-2）
-        if self.config.drop.enabled && !cfg.drop.enabled {
-            crate::pin::drop::dismiss_all();
+        if self.config.drop != cfg.drop {
+            crate::pin::drop::configure(cfg.drop);
         }
         let last_save_ext = self.config.last_save_ext.clone();
         let last_save_dir = self.config.last_save_dir.clone();
@@ -113,10 +113,10 @@ pub(crate) fn capture_options(config: &Config) -> crate::overlay::OverlayOpts {
         palette: crate::theme::palette(crate::theme::resolve(config.theme)),
         tool_keys: config.tool_keys.clone(),
         longshot_key: config.hotkey.longshot_key,
-        // 快速选区键（ADR 0040，默认 F / R）：全屏 / 上次区域
+        // 快速选区键（ADR 0040，默认未设置）：全屏 / 上次区域
         fullscreen_key: config.hotkey.fullscreen_key,
         last_area_key: config.hotkey.last_area_key,
-        // 保存 / 快速保存键（OUT-2 / ADR 0041，默认 Ctrl+S / Alt+S）
+        // 保存 / 快速保存键（OUT-2 / ADR 0041，默认未设置）
         save_key: config.hotkey.save_key,
         save_modifiers: config.hotkey.save_modifiers,
         quick_save_key: config.hotkey.quick_save_key,
@@ -126,9 +126,9 @@ pub(crate) fn capture_options(config: &Config) -> crate::overlay::OverlayOpts {
         drop: config.drop,
         visibility: config.toolbar.clone(),
         confirm_cancel: config.confirm_cancel,
-        // 贴图键（覆盖层内贴选区，默认 F3；ADR 0019：可改为鼠标键）
+        // 贴图键（覆盖层内贴选区，默认未设置；ADR 0019：可改为鼠标键）
         pin_key: config.hotkey.pin_key,
-        // 再次截图键（issue #118，默认 Shift+F1）：截图期间当前画面作新底图
+        // 再次截图键（issue #118，默认未设置）：截图期间当前画面作新底图
         recapture_key: config.hotkey.recapture_key,
         recapture_modifiers: config.hotkey.recapture_modifiers,
         double_click: config.double_click_action,

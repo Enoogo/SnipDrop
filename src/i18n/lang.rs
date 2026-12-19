@@ -4,7 +4,7 @@
 //! 三条约定：
 //! - **进程内只解析一次**，之后由 `set_lang` 更新全局值（面板内切换立即生效：查表是纯内存
 //!   操作，没有「重载资源」这回事）。
-//! - 语言名（简体中文 / 繁體中文 / English / 日本語）用各语言自称，**不随界面语言翻译**。
+//! - 语言名（English / 简体中文）用各语言自称，**不随界面语言翻译**。
 //! - 未支持的系统语言一律回落 English —— 非中文系统首次启动就是英文界面，不用先去设置。
 
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -18,25 +18,19 @@ pub enum Lang {
     /// 简体中文（源语言：文案逐字与引入 i18n 前一致）。
     #[default]
     ZhHans,
-    /// 繁體中文。
-    ZhHant,
     /// English。
     En,
-    /// 日本語。
-    Ja,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 4] = [Lang::ZhHans, Lang::ZhHant, Lang::En, Lang::Ja];
+    pub const ALL: [Lang; 2] = [Lang::En, Lang::ZhHans];
 
     /// 界面字体族。简体沿用历史默认（`Microsoft YaHei UI`），其余取系统自带的
     /// 该语言首选字体；缺字体时 DirectWrite 会走自己的 fallback 链，不会画出豆腐块。
     pub fn ui_family(self) -> &'static str {
         match self {
             Lang::ZhHans => "Microsoft YaHei UI",
-            Lang::ZhHant => "Microsoft JhengHei UI",
             Lang::En => "Segoe UI",
-            Lang::Ja => "Yu Gothic UI",
         }
     }
 
@@ -44,17 +38,13 @@ impl Lang {
     fn code(self) -> u8 {
         match self {
             Lang::ZhHans => 0,
-            Lang::ZhHant => 1,
-            Lang::En => 2,
-            Lang::Ja => 3,
+            Lang::En => 1,
         }
     }
 
     fn decode(v: u8) -> Lang {
         match v {
-            1 => Lang::ZhHant,
-            2 => Lang::En,
-            3 => Lang::Ja,
+            1 => Lang::En,
             _ => Lang::ZhHans,
         }
     }
@@ -85,29 +75,19 @@ pub enum LangPref {
     #[default]
     Auto,
     ZhHans,
-    ZhHant,
     En,
-    Ja,
 }
 
 impl LangPref {
-    /// 下拉选项顺序：跟随系统 + 四门语言。
-    pub const ALL: [LangPref; 5] = [
-        LangPref::Auto,
-        LangPref::ZhHans,
-        LangPref::ZhHant,
-        LangPref::En,
-        LangPref::Ja,
-    ];
+    /// English 排在首位，默认值仍为跟随系统。
+    pub const ALL: [LangPref; 3] = [LangPref::En, LangPref::ZhHans, LangPref::Auto];
 
     /// 配置里落盘的稳定字符串（**改这个等于改配置格式**）。
     pub fn key(self) -> &'static str {
         match self {
             LangPref::Auto => "auto",
             LangPref::ZhHans => "zh-Hans",
-            LangPref::ZhHant => "zh-Hant",
             LangPref::En => "en",
-            LangPref::Ja => "ja",
         }
     }
 
@@ -116,9 +96,7 @@ impl LangPref {
         Some(match self {
             LangPref::Auto => return None,
             LangPref::ZhHans => Lang::ZhHans,
-            LangPref::ZhHant => Lang::ZhHant,
             LangPref::En => Lang::En,
-            LangPref::Ja => Lang::Ja,
         })
     }
 
@@ -131,9 +109,7 @@ impl LangPref {
     pub fn from_config(raw: &str) -> LangPref {
         match raw {
             "zh-Hans" | "zh-CN" | "zh-SG" | "zh" => LangPref::ZhHans,
-            "zh-Hant" | "zh-TW" | "zh-HK" | "zh-MO" => LangPref::ZhHant,
             "en" => LangPref::En,
-            "ja" => LangPref::Ja,
             _ => LangPref::Auto,
         }
     }
@@ -143,9 +119,7 @@ impl LangPref {
         match self {
             LangPref::Auto => "",
             LangPref::ZhHans => "简体中文",
-            LangPref::ZhHant => "繁體中文",
             LangPref::En => "English",
-            LangPref::Ja => "日本語",
         }
     }
 }
@@ -168,18 +142,12 @@ fn system_lang() -> Lang {
     lang_of_langid(unsafe { GetUserDefaultUILanguage() })
 }
 
-/// LANGID → 语言。只看 primary language（低 10 位），中文再按区域分简繁。
+/// Windows 中文系统使用简体中文，其余使用英语。
 fn lang_of_langid(langid: u16) -> Lang {
-    match langid & 0x03FF {
-        0x04 => match langid {
-            // zh-TW / zh-HK / zh-MO 用繁体；zh-CN / zh-SG 及其余中文区域用简体
-            0x0404 | 0x0C04 | 0x1404 => Lang::ZhHant,
-            _ => Lang::ZhHans,
-        },
-        0x11 => Lang::Ja,
-        // 英文与所有未支持语言（德 / 法 / 韩…）一律 English：
-        // 「先能看懂」比「猜一个近似语言」重要。
-        _ => Lang::En,
+    if langid & 0x03ff == 0x04 {
+        Lang::ZhHans
+    } else {
+        Lang::En
     }
 }
 
@@ -191,10 +159,10 @@ mod tests {
     fn langid_maps_to_lang() {
         assert_eq!(lang_of_langid(0x0804), Lang::ZhHans, "zh-CN");
         assert_eq!(lang_of_langid(0x1004), Lang::ZhHans, "zh-SG");
-        assert_eq!(lang_of_langid(0x0404), Lang::ZhHant, "zh-TW");
-        assert_eq!(lang_of_langid(0x0C04), Lang::ZhHant, "zh-HK");
-        assert_eq!(lang_of_langid(0x1404), Lang::ZhHant, "zh-MO");
-        assert_eq!(lang_of_langid(0x0411), Lang::Ja, "ja-JP");
+        assert_eq!(lang_of_langid(0x0404), Lang::ZhHans, "zh-TW");
+        assert_eq!(lang_of_langid(0x0C04), Lang::ZhHans, "zh-HK");
+        assert_eq!(lang_of_langid(0x1404), Lang::ZhHans, "zh-MO");
+        assert_eq!(lang_of_langid(0x0411), Lang::En, "ja-JP");
         assert_eq!(lang_of_langid(0x0409), Lang::En, "en-US");
         assert_eq!(lang_of_langid(0x0407), Lang::En, "德语回落 English");
         assert_eq!(lang_of_langid(0x0412), Lang::En, "韩语回落 English");
@@ -216,7 +184,7 @@ mod tests {
     fn legacy_and_unknown_config_values_are_tolerated() {
         // 旧配置的写法不能报错（报错会让 Config::load 整份回退默认）
         assert_eq!(LangPref::from_config("zh-CN"), LangPref::ZhHans);
-        assert_eq!(LangPref::from_config("zh-TW"), LangPref::ZhHant);
+        assert_eq!(LangPref::from_config("zh-TW"), LangPref::Auto);
         // 未来版本写入的语言 / 垃圾值回落「跟随系统」
         assert_eq!(LangPref::from_config("ko"), LangPref::Auto);
         assert_eq!(LangPref::from_config(""), LangPref::Auto);

@@ -9,6 +9,7 @@ mod controls;
 mod draw;
 mod drop_page;
 mod editkeys;
+mod info;
 mod interact;
 mod keycap;
 mod link;
@@ -68,6 +69,7 @@ pub struct Panel {
     pub(super) editing: Option<textbox::Editing>,
     /// 「变量说明」浮层是否展开（OUT-2 / ADR 0041）。
     pub(super) var_help: bool,
+    help: Option<crate::i18n::SettingsKey>,
     /// 快捷键页当前的子页签（ADR 0041）：纯视图状态，不落配置。
     pub(super) hotkey_group: controls::KeyGroup,
     /// 子页签悬停项（与行悬停分开：页签不是行）。
@@ -112,6 +114,7 @@ impl Panel {
             config_dirty: false,
             editing: None,
             var_help: false,
+            help: None,
             hotkey_group: controls::KeyGroup::Capture,
             tab_hover: None,
             open_select: None,
@@ -157,6 +160,7 @@ pub fn run(app: &mut App) {
         config_dirty: false,
         editing: None,
         var_help: false,
+        help: None,
         hotkey_group: controls::KeyGroup::Capture,
         tab_hover: None,
         open_select: None,
@@ -323,6 +327,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         WM_SYSKEYDOWN | WM_KEYDOWN => {
             // 下拉列表展开时：Esc 收起（其余键不处理，交默认）
+            if wparam.0 == 0x1B && (panel.help.take().is_some() || panel.var_help) {
+                panel.var_help = false;
+                window::repaint_full(hwnd, panel);
+                return LRESULT(0);
+            }
             if panel.open_select.is_some() && (wparam.0 as u32) == 0x1B {
                 panel.open_select = None;
                 panel.select_hover = None;

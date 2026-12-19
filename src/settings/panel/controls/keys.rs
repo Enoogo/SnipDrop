@@ -48,6 +48,18 @@ mod tests {
     use super::*;
     use crate::settings::hotkey::vk_name;
 
+    fn bound_config() -> crate::settings::Config {
+        let mut cfg = crate::settings::Config::default();
+        cfg.hotkey.screenshot_key = 0x70;
+        cfg.hotkey.screenshot_modifiers = 0;
+        cfg.hotkey.recapture_key = 0x70;
+        cfg.hotkey.recapture_modifiers = MOD_SHIFT_BIT;
+        cfg.hotkey.longshot_key = 0x53;
+        cfg.hotkey.save_key = 0x53;
+        cfg.hotkey.save_modifiers = MOD_CTRL_BIT;
+        cfg
+    }
+
     #[test]
     fn key_names_are_sensible() {
         assert_eq!(vk_name(0x70), "F1");
@@ -71,7 +83,7 @@ mod tests {
             "截图热键已清空，F1 应可分配给贴图"
         );
         // 反向：清空前的行为保持不变
-        let cfg = crate::settings::Config::default();
+        let cfg = bound_config();
         assert_eq!(
             conflict_for(&cfg, RowId::HotkeyPin, 0x70, 0),
             Some("截图"),
@@ -84,8 +96,8 @@ mod tests {
     #[test]
     fn save_combo_keys_coexist_with_plain_keys() {
         use crate::settings::hotkey::{MOD_ALT_BIT, MOD_CTRL_BIT};
-        let cfg = crate::settings::Config::default();
-        // 默认配置下两个组合键都不冲突
+        let cfg = bound_config();
+        // 自定义的两个组合键都不冲突
         assert_eq!(conflict_for(&cfg, RowId::HotkeySave, 0x53, MOD_CTRL_BIT), None);
         assert_eq!(conflict_for(&cfg, RowId::HotkeyQuickSave, 0x53, MOD_ALT_BIT), None);
         // 快速保存改成无修饰的 S → 撞长截图
@@ -106,7 +118,7 @@ mod tests {
     #[test]
     fn plain_target_ignores_held_modifiers() {
         use crate::settings::hotkey::{MOD_ALT_BIT, MOD_CTRL_BIT, MOD_SHIFT_BIT};
-        let cfg = crate::settings::Config::default();
+        let cfg = bound_config();
         // 矩形绑到箭头的键：按住任意修饰键都必须照样拦下
         for mods in [0, MOD_CTRL_BIT, MOD_SHIFT_BIT, MOD_ALT_BIT] {
             assert_eq!(
@@ -121,10 +133,10 @@ mod tests {
         assert_eq!(conflict_for(&cfg, RowId::HotkeySave, 0x31, 0), Some("矩形"));
     }
 
-    /// 长截图键：默认 S 不冲突；改成工具键或截图热键的键位应报冲突。
+    /// 长截图键：绑定 S 不冲突；改成工具键或截图热键的键位应报冲突。
     #[test]
     fn longshot_key_conflicts() {
-        let cfg = crate::settings::Config::default();
+        let cfg = bound_config();
         assert_eq!(conflict_for(&cfg, RowId::HotkeyLongshot, 0x53, 0), None);
         assert_eq!(conflict_for(&cfg, RowId::HotkeyLongshot, 0x31, 0), Some("矩形"));
         assert_eq!(conflict_for(&cfg, RowId::HotkeyLongshot, 0x70, 0), Some("截图"));
@@ -132,10 +144,10 @@ mod tests {
         assert_eq!(conflict_for(&cfg, RowId::ToolRect, 0x53, 0), Some("长截图"));
     }
 
-    /// 再次截图键（issue #118）：默认 Shift+F1 与截图 F1 不冲突；改成截图键的同组合应报冲突。
+    /// 再次截图键（issue #118）：绑定 Shift+F1 与截图 F1 不冲突；改成截图键的同组合应报冲突。
     #[test]
     fn recapture_key_conflicts() {
-        let cfg = crate::settings::Config::default();
+        let cfg = bound_config();
         let (vk, mods) = (cfg.hotkey.recapture_key, cfg.hotkey.recapture_modifiers);
         assert_eq!(conflict_for(&cfg, RowId::HotkeyRecapture, vk, mods), None);
         // 与截图键同键同修饰、或与贴图键同键同修饰都应拦下

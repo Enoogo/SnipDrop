@@ -32,7 +32,7 @@ use crate::settings::PinPosition;
 pub const MAX_PINS: usize = 20;
 
 /// 贴图内边框切换快捷键（非全局；贴图窗口聚焦时生效，M2b 修正：避免无修饰键抢占全局）。
-static BORDER_KEY: Mutex<(u32, u32)> = Mutex::new((0x72, 2)); // 默认 Ctrl+F3
+static BORDER_KEY: Mutex<(u32, u32)> = Mutex::new((crate::settings::UNBOUND, 0));
 
 /// 设置贴图边框快捷键（App 启动/改键时下发）。
 pub fn set_border_key(vk: u32, mods: u32) {

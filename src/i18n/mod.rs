@@ -11,11 +11,9 @@
 //! 代码里没有 `if lang` 分支（布局按量宽自适应，不看语言）。
 
 mod en;
-mod ja;
 mod key;
 mod lang;
 mod zh_hans;
-mod zh_hant;
 
 pub use key::{AppKey, Key, LongshotKey, OverlayKey, SettingsKey};
 pub use lang::{Lang, LangPref, current, set_current};
@@ -34,23 +32,11 @@ pub fn text(lang: Lang, key: Key) -> &'static str {
             Key::App(k) => zh_hans::app(k),
             Key::Longshot(k) => zh_hans::longshot(k),
         },
-        Lang::ZhHant => match key {
-            Key::Settings(k) => zh_hant::settings(k),
-            Key::Overlay(k) => zh_hant::overlay(k),
-            Key::App(k) => zh_hant::app(k),
-            Key::Longshot(k) => zh_hant::longshot(k),
-        },
         Lang::En => match key {
             Key::Settings(k) => en::settings(k),
             Key::Overlay(k) => en::overlay(k),
             Key::App(k) => en::app(k),
             Key::Longshot(k) => en::longshot(k),
-        },
-        Lang::Ja => match key {
-            Key::Settings(k) => ja::settings(k),
-            Key::Overlay(k) => ja::overlay(k),
-            Key::App(k) => ja::app(k),
-            Key::Longshot(k) => ja::longshot(k),
         },
     }
 }
@@ -74,7 +60,7 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
 mod tests {
     use super::*;
 
-    /// 四门语言对每个键都给出非空文案。空串会让界面出现「什么都没有」的死角，
+    /// 两种语言对每个键都给出非空文案。空串会让界面出现「什么都没有」的死角，
     /// 而编译器只保证「写了分支」，不保证「写了内容」。
     #[test]
     fn every_key_has_text_in_every_language() {
@@ -97,43 +83,14 @@ mod tests {
         }
     }
 
-    /// 繁中与简中必须真的有差异（不是同一张表复制两遍）：抽样若干条常见异形词。
     #[test]
-    fn traditional_differs_from_simplified() {
-        let all: Vec<Key> = Key::all().collect();
-        let differ = all
-            .iter()
-            .filter(|k| text(Lang::ZhHans, **k) != text(Lang::ZhHant, **k))
-            .count();
-        assert!(
-            differ >= all.len() / 2,
-            "繁中与简中仅有 {differ}/{} 条不同，疑似直接复制了简体表",
-            all.len()
-        );
-        // 抽查几条确定的异形词，防止「大面积相同但个别词错」
-        assert_eq!(text(Lang::ZhHant, Key::Settings(SettingsKey::NavSave)), "儲存");
-        assert_eq!(text(Lang::ZhHant, Key::Settings(SettingsKey::ToolFreehand)), "手繪");
-        assert_eq!(text(Lang::ZhHant, Key::Overlay(OverlayKey::TipUndo)), "復原");
-        assert_eq!(text(Lang::ZhHant, Key::Overlay(OverlayKey::PinMenuSave)), "儲存");
-    }
-
-    /// 日文表里必须有假名（否则是直接抄了中文）。
-    #[test]
-    fn japanese_actually_contains_kana() {
-        let all: Vec<Key> = Key::all().collect();
-        let kana = all
-            .iter()
-            .filter(|k| {
-                text(Lang::Ja, **k)
-                    .chars()
-                    .any(|c| matches!(c, '\u{3040}'..='\u{30ff}'))
-            })
-            .count();
-        assert!(
-            kana >= all.len() / 2,
-            "日文表只有 {kana}/{} 条含假名，疑似抄了中文",
-            all.len()
-        );
+    fn english_first_with_system_default() {
+        assert_eq!(Lang::ALL, [Lang::En, Lang::ZhHans]);
+        assert_eq!(LangPref::ALL, [LangPref::En, LangPref::ZhHans, LangPref::Auto]);
+        assert_eq!(LangPref::default(), LangPref::Auto);
+        for obsolete in ["ja", "zh-Hant"] {
+            assert_eq!(LangPref::from_config(obsolete), LangPref::Auto);
+        }
     }
 
     /// 占位符替换精确到 `{name}`，不做模糊匹配（避免 `{count}` 撞上 `{count}2`）。
@@ -143,7 +100,7 @@ mod tests {
         assert_eq!(s, "共 20 项 / {counters}");
     }
 
-    /// 四门语言的「界面字体」不重复且都不为空（加语言时忘配字体在这里暴露）。
+    /// 两种语言的「界面字体」不重复且都不为空（加语言时忘配字体在这里暴露）。
     #[test]
     fn ui_families_are_distinct() {
         let mut seen = Vec::new();

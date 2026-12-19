@@ -5,7 +5,7 @@
 //! `load` 读取 / 迁移 / 落盘，`swatch` 色块迁移（EDT-19）。
 
 mod drop_config;
-pub use drop_config::DropConfig;
+pub use drop_config::{Corner, DropConfig};
 pub mod hotkey;
 mod load;
 pub mod panel;
@@ -33,7 +33,7 @@ pub use types::{DoubleClickAction, NameStyle, PinPosition, SavePrefs, ThemeSetti
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// 界面语言（I18N-1，issue #151 / ADR 0047）：跟随系统 / 简体 / 繁體 / English / 日本語。
+    /// 界面语言（I18N-1，issue #151 / ADR 0047）：English / 简体中文 / 跟随系统。
     /// **容错反序列化**（`LangPref`）：旧配置的 `zh-CN` 与未来未知值都不能让整份配置回退默认。
     pub language: LangPref,
     pub theme: ThemeSetting,

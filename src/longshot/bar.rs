@@ -21,7 +21,7 @@ use super::session::Hint;
 /// 状态条高度基准值（物理像素）。
 const BAR_H_BASE: f32 = 40.0;
 /// 状态条最小宽度基准值（四个按钮 + 一行完整提示文字）。
-const BAR_MIN_W_BASE: f32 = 470.0;
+const BAR_MIN_W_BASE: f32 = 528.0;
 /// 状态条最大宽度基准值。
 const BAR_MAX_W_BASE: f32 = 760.0;
 /// 按钮边长基准值。
@@ -33,7 +33,7 @@ const RADIUS_BASE: f32 = 8.0;
 /// 按钮悬停底色的圆角（与覆盖层工具栏按钮同一档）。
 const BTN_RADIUS_BASE: f32 = 5.0;
 /// 文字字号基准值。
-const FONT_BASE: f32 = 14.0;
+const FONT_BASE: f32 = 15.0;
 
 /// 状态条上的按钮。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,9 +88,25 @@ pub struct Bar {
     pub ui: Ui,
     /// 按钮命中区：(矩形, 按钮)。
     hits: Vec<(SelRect, Button)>,
+    help: bool,
 }
 
 impl Bar {
+    fn info_rect(&self) -> SelRect {
+        SelRect {
+            x: self.ui.px(PAD_BASE),
+            y: 0,
+            w: self.ui.px(BTN_BASE),
+            h: self.rect.h,
+        }
+    }
+    pub(super) fn click_info(&mut self, x: i32, y: i32) -> bool {
+        if !crate::overlay::geometry::in_rect(self.info_rect(), x, y) {
+            return false;
+        }
+        self.help = !self.help;
+        true
+    }
     /// 命中测试。`x`/`y` 为**客户区坐标**（相对状态条左上角）——
     /// `WM_LBUTTONDOWN` 的 lparam 就是这个坐标系，不能再减 `rect` 原点。
     pub fn hit(&self, x: i32, y: i32) -> Option<Button> {
@@ -161,6 +177,7 @@ pub fn layout(vp_x: i32, vp_w: u32, vp_y: i32, vp_h: u32, screen_h: i32, ui: Ui)
         },
         ui,
         hits,
+        help: false,
     }
 }
 
@@ -209,14 +226,16 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
     }
 
     // 中间提示文字（像素数不再显示：右侧预览窗已给出拼接结果，LNG-3）
+    crate::info::icon(pixmap, bar.info_rect(), p.accent);
     let text = match state.hint {
+        Hint::None if !bar.help => return,
         Hint::None => L::BarIdle.text(),
         Hint::Cancelled => L::HintCancelled.text(),
         Hint::Finished => L::HintFinished.text(),
         Hint::Failed => L::HintFailed.text(),
         Hint::Transparent => L::HintTransparent.text(),
     };
-    let tx = ui.px(PAD_BASE) as f32;
+    let tx = ui.px(PAD_BASE + BTN_BASE + 4.) as f32;
     let spec = dwrite::FontSpec::new(ui.f(FONT_BASE));
     let (tw, th) = dwrite::measure(text, &spec);
     let ty = (h as f32 - th) / 2.0;
@@ -252,10 +271,10 @@ mod tests {
     }
 
     fn ui_pad(ui: Ui) -> f32 {
-        ui.px(PAD_BASE) as f32
+        ui.px(PAD_BASE + BTN_BASE + 4.) as f32
     }
 
-    /// 四门语言的状态条文案在最窄条（470 基准像素）下都能完整画出。
+    /// 两种语言的状态条文案在最窄条下都能完整画出。
     /// 放不下时 `render` 会**整段不画**（不是截断），所以这里必须按语言逐个量（ADR 0047 B3）。
     #[test]
     fn every_language_text_fits_minimal_bar() {

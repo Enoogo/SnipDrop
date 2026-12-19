@@ -130,6 +130,10 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                     let _ = KillTimer(Some(hwnd), TIP_TIMER);
                 }
                 win.hide_tip();
+                if win.bar.click_info(x, y) {
+                    redraw(hwnd);
+                    return LRESULT(0);
+                }
                 match win.bar.hit(x, y) {
                     Some(Button::Undo) => win.session.undo(),
                     // 另存为对话框是模态的，期间 WM_TIMER 仍会进来：靠 `done` 避免提前关窗

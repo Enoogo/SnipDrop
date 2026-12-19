@@ -74,11 +74,11 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         0x1B => overlay.on_cancel(cancel_hint::KEY_ESCAPE),
         0x0D => overlay.finish_output(), // Enter：普通=复制关闭，编辑=写回贴图（ADR 0028）
         0x43 if ctrl_down() => overlay.on_copy(), // Ctrl+C
-        // PIN-1：贴选区（键可配，默认 F3）；编辑模式下输出组不适用
+        // PIN-1：贴选区（键可配，默认未设置）；编辑模式下输出组不适用
         k if k == overlay.pin_key && !overlay.locked_selection => overlay.on_pin(),
-        // 长截图键（默认 S，设置面板可改）：当前选区作为滚动视口（M4）
+        // 长截图键（默认未设置，设置面板可改）：当前选区作为滚动视口（M4）
         k if k == overlay.longshot_key && !overlay.locked_selection => overlay.on_longshot(),
-        // 快速选区键（ADR 0040，默认 F / R）：仅在没有选区时生效，
+        // 快速选区键（ADR 0040，默认未设置）：仅在没有选区时生效，
         // 有效条件（选区 / 贴图编辑模式）在方法内部判
         k if k == overlay.fullscreen_key && !overlay.locked_selection => overlay.on_select_fullscreen(),
         k if k == overlay.last_area_key && !overlay.locked_selection => overlay.on_select_last_area(),
@@ -134,7 +134,7 @@ pub(super) fn on_keyup(overlay: &mut Overlay, vk: u32) {
 pub(super) fn on_syskeydown(overlay: &mut Overlay, hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let vk = wparam.0 as u32;
     let alt_down = (lparam.0 as u32 >> 29) & 1 != 0;
-    // 保存 / 快速保存（ADR 0041）默认就带 Alt（`Alt+S`），必须在 Alt 按下时也接管；
+    // 保存 / 快速保存（ADR 0041）可绑定带 Alt 的组合键（`Alt+S`），必须在 Alt 按下时也接管；
     // 非 Alt 的系统键（`F10` 等）也先过一遍组合判定（不匹配就照旧往下走）。
     if !overlay.is_editing_text() && savekeys::handle(overlay, vk, alt_down) {
         return LRESULT(0);

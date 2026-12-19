@@ -103,7 +103,8 @@ pub(super) fn mk_row_wide(id: RowId, kind: RowKind, label: &'static str, label_w
     let mut row = mk_row(id, kind, label, y, s);
     let pad = (PAD as f32 * s) as i32;
     let gap = (16.0 * s) as i32;
-    let left = row.rect.x + pad + label_w as i32 + gap;
+    let info = if id == RowId::QuickDir { (32. * s) as i32 } else { 0 };
+    let left = row.rect.x + pad + label_w as i32 + gap + info;
     let right = row.hover.x + row.hover.w - (HOVER_PAD as f32 * s) as i32;
     let bh = (INPUT_H as f32 * s) as i32;
     row.control = SelRect {
@@ -125,7 +126,7 @@ pub(super) fn mk_row_tall(id: RowId, kind: RowKind, label: &'static str, y: i32,
 }
 
 /// 「工具栏」页的开关单元格（EDT-16）：标签在左、开关靠右，控件区就是开关本身。
-/// `h` 由页面按「可容纳的行数」算（英文 / 日文降列后行数变多，见 `sections::toolbar_columns`）。
+/// `h` 由页面按「可容纳的行数」算（英文降列后行数变多，见 `sections::toolbar_columns`）。
 pub(super) fn mk_toggle_cell(id: RowId, label: &'static str, x: i32, y: i32, w: i32, h: i32, s: f32) -> Row {
     let cellpad = (super::CELL_PAD as f32 * s) as i32;
     let tw = (TOGGLE_W as f32 * s) as i32;

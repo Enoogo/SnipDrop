@@ -7,7 +7,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_ICONWARNING, MB_OK};
 
-use super::{App, ID_HOTKEY_PIN, ID_HOTKEY_SHOT, message_box, mouse};
+use super::{App, ID_HOTKEY_CLEAR_DROP, ID_HOTKEY_PIN, ID_HOTKEY_SHOT, message_box, mouse};
 
 const ERROR_HOTKEY_ALREADY_REGISTERED: u32 = 1409;
 
@@ -18,6 +18,7 @@ impl App {
         unsafe {
             let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_SHOT);
             let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_PIN);
+            let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_CLEAR_DROP);
         }
         let hk = &self.config.hotkey;
         use crate::i18n::AppKey as A;
@@ -28,6 +29,12 @@ impl App {
             A::HotkeyNameCapture.text(),
         );
         self.register_one(ID_HOTKEY_PIN, hk.pin_key, hk.pin_modifiers, A::HotkeyNamePin.text());
+        self.register_one(
+            ID_HOTKEY_CLEAR_DROP,
+            hk.clear_drop_key,
+            hk.clear_drop_modifiers,
+            crate::i18n::SettingsKey::KeyClearDrop.text(),
+        );
     }
 
     fn register_one(&self, id: i32, key: u32, modifiers: u32, name: &str) {
@@ -83,7 +90,10 @@ impl App {
     pub fn handle_hotkey(&self, id: i32) {
         match id {
             ID_HOTKEY_SHOT => self.start_capture(),
-            // PIN-2：非截图状态按 F3 → 剪贴板图片贴到屏幕（截图期间该热键已被撤销）
+            ID_HOTKEY_CLEAR_DROP if self.config.hotkey.clear_drop_key != crate::settings::UNBOUND => {
+                crate::pin::drop::clear()
+            }
+            // PIN-2：非截图状态按贴图键 → 剪贴板图片贴到屏幕（截图期间该热键已被撤销）
             ID_HOTKEY_PIN => {
                 crate::pin::from_clipboard(self.hinstance, self.config.pin_position, self.config.pin_border)
             }

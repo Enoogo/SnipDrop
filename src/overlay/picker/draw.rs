@@ -8,7 +8,6 @@
 //! │  放大镜（与下方同宽）  │  ← 准心周围像素等倍放大
 //! ├───────────────────┤
 //! │ ██  #1F2123       │  ← 色块 + 当前格式的数值（等宽字体）
-//! │ Shift: 切换格式  C: 复制 │  ← 按键提示（界面字体、次要色）
 //! └───────────────────┘
 //! ```
 //!
@@ -27,7 +26,6 @@
 use tiny_skia::{Pixmap, Transform};
 
 use crate::editor::Point;
-use crate::i18n::OverlayKey as K;
 use crate::overlay::geometry::SelRect;
 use crate::overlay::shape::rounded_rect;
 use crate::overlay::ui::Ui;
@@ -50,52 +48,27 @@ const SWATCH_GAP_BASE: f32 = 7.0;
 /// 主行（色值）字号：**取色器最重要的信息**，要比尺寸提示（16 加粗）还大一号。
 /// 这里曾经写 15 / 12 / 11，三行全偏小，用户实测反馈「下面的两排字体太小」（第二次踩同一个坑）。
 const VALUE_FONT_BASE: f32 = 20.0;
-/// 提示行字号：与色值行相差不大，备注文字不是「可以看不见」的文字。
-const HINT_FONT_BASE: f32 = 15.0;
-/// 行距。
-const LINE_GAP_BASE: f32 = 5.0;
 /// 离屏幕边缘的最小留白。
 const MARGIN_BASE: f32 = 4.0;
 
-/// 两行的字体规格。
-///
-/// 构造一次、传给 `measure` 与 `render`：`refresh_picker` 在每次鼠标移动都跑，
-/// 构造里有 `Arc::from` 与语言查表，不该在 `measure` / `render` 里各来一遍。
+/// 取色快捷键移到首屏信息图标中，跟随光标的面板只显示色值。
 struct Specs {
     value: FontSpec,
-    hint: FontSpec,
 }
-
 impl Specs {
     fn of(ui: Ui) -> Self {
         Self {
             value: FontSpec::mono(ui.f(VALUE_FONT_BASE)),
-            hint: FontSpec::new(ui.f(HINT_FONT_BASE)),
         }
     }
 }
-
-/// 浮层内容：由 Picker 状态算出的两段文本。
-///
-/// 早先还有一行「准心屏幕坐标」，已按实测反馈删掉：目标是写样式 / 校对界面色的人，
-/// 屏幕坐标对他们没用，反而占掉一行高度与一行宽度。
 struct Lines {
     value: String,
-    hint: String,
 }
-
 impl Lines {
     fn of(picker: &Picker) -> Option<Self> {
-        Some(Self {
-            value: picker.text()?,
-            hint: hint_text(),
-        })
+        Some(Self { value: picker.text()? })
     }
-}
-
-/// 按键提示：中文 / 日文要短（浮层宽度直接受它约束），英文也刻意压短。
-fn hint_text() -> String {
-    format!("{}  {}", K::PickerHintFormat.text(), K::PickerHintCopy.text())
 }
 
 /// 浮层矩形：光标**右下优先，放不下就翻到左上**，两边都放不下才钳进屏内。
@@ -172,26 +145,22 @@ pub(super) fn split(rect: SelRect, ui: Ui) -> (SelRect, SelRect) {
 
 /// 浮层的宽高（`layout` 与单测共用）。
 ///
-/// **宽度按“最宽一行”算**：色值行（色块 + 数值）与提示行取较大值。
-/// 文字在框内**水平居中**，所以不用为某一行单独预留。
+/// 宽度按色块和当前格式的数值计算。
 fn measure(lines: &Lines, ui: Ui, s: &Specs) -> (i32, i32) {
     let swatch = ui.f(SWATCH_BASE);
     let gap = ui.f(SWATCH_GAP_BASE);
     let pad = ui.f(PAD_BASE);
-    let line_gap = ui.f(LINE_GAP_BASE);
     // 按**当前格式的实际文本**量宽（切换格式时宽度会变，但浮层不以它居中，不会跳）
     let (value_text_w, value_h) = dwrite::measure(&lines.value, &s.value);
-    let (hint_w, hint_h) = dwrite::measure(&lines.hint, &s.hint);
-    let text_w = (swatch + gap + value_text_w).max(hint_w);
+    let text_w = swatch + gap + value_text_w;
     let w = (text_w + pad * 2.0).ceil() as i32;
-    let h = (pad * 2.0 + value_h.max(swatch) + line_gap + hint_h).ceil() as i32;
+    let h = (pad * 2.0 + value_h.max(swatch)).ceil() as i32;
     (w.max(ui.px(60.0)), h)
 }
 
 /// 绘制浮层（屏幕显示层，**不进导出烘焙**）：放大镜在上、色值框在下。
 ///
-/// 两行都**水平居中**到色值框：「色块 + 色值」作为一个整体居中，提示行单独居中。
-/// 左对齐时，框宽由最宽那行决定，窄的那行右侧会空出一块（用户实测反馈“浪费空间”）。
+/// 色块和色值作为一个整体居中。
 pub(super) fn render(pixmap: &mut Pixmap, picker: &Picker, src: &Pixmap, ui: Ui, p: &Palette) {
     let Some(rect) = picker.rect else {
         return;
@@ -207,13 +176,12 @@ pub(super) fn render(pixmap: &mut Pixmap, picker: &Picker, src: &Pixmap, ui: Ui,
     rounded_rect(pixmap, box_rect, ui.f(RADIUS_BASE), bg, Some(p.border));
 
     let pad = ui.f(PAD_BASE);
-    let line_gap = ui.f(LINE_GAP_BASE);
     let swatch = ui.f(SWATCH_BASE);
     let gap = ui.f(SWATCH_GAP_BASE);
     let inner_w = box_rect.w as f32 - pad * 2.0;
     // 行内左边界 = 内区中心 - 本行宽度的一半（即水平居中）
     let centered = |line_w: f32| box_rect.x as f32 + pad + (inner_w - line_w) * 0.5;
-    let mut top = box_rect.y as f32 + pad;
+    let top = box_rect.y as f32 + pad;
 
     // 1) 色块 + 色值（整体居中；色值用等宽字体，读数变化不抖）
     let specs = Specs::of(ui);
@@ -237,18 +205,6 @@ pub(super) fn render(pixmap: &mut Pixmap, picker: &Picker, src: &Pixmap, ui: Ui,
         &lines.value,
         &specs.value,
         p.text,
-        Transform::identity(),
-    );
-    top += swatch.max(value_h) + line_gap;
-
-    // 2) 按键提示（次级正文色：`icon_dim` 是「禁用态」色，两种主题低 alpha，用来画正文看不清）
-    let (hint_w, _) = dwrite::measure(&lines.hint, &specs.hint);
-    dwrite::draw(
-        pixmap,
-        Point::new(centered(hint_w), top),
-        &lines.hint,
-        &specs.hint,
-        p.text_dim,
         Transform::identity(),
     );
 }
@@ -314,16 +270,12 @@ mod tests {
         }
     }
 
-    /// 字号不得退回「小字」档（项目反复踩的坑）：
-    /// 用户两次反馈过外观字号偏小（一次是这个浮层）。这里把两条下限钉死：
-    /// - 色值行要比尺寸提示（16 **加粗**）明显大，它才是用户要读的内容；
-    /// - 提示行不得低于 15（工具栏第二行文字就是这个骨）——备注文字不是「看不见也无所谓」的文字。
+    /// 色值保持大字号，快捷键另见信息图标。
     #[test]
     fn fonts_are_not_tiny() {
         // 用 `const` 块而不是 `assert!` 直接比较字面量：这是**编译期**约束，
         // 把下限改小连编译都过不了，比跑到测试才发现更早。
         const { assert!(VALUE_FONT_BASE >= 18.0) };
-        const { assert!(HINT_FONT_BASE >= 15.0) };
     }
 
     /// 字号涨了，浮层也得跟着长——否则文字会溢出背景框。
@@ -332,7 +284,7 @@ mod tests {
         let p = picker(400, 300);
         let r = layout(&p, 1920, 1080, base()).expect("应有浮层");
         // 色块 / 20px 色值行 + 一行 15px 提示 + 上下内边距 10：不低于 70
-        assert!(r.h >= 70, "浮层高度 {} 装不下两行大字", r.h);
+        assert!(r.h >= 70, "浮层高度 {} 装不下色值", r.h);
         // 宽度至少装得下放大镜最小宽（15 列 × 8px + 内边距）
         assert!(r.w >= 120, "浮层宽度 {} 装不下放大镜", r.w);
     }
@@ -464,13 +416,13 @@ mod tests {
         );
     }
 
-    /// 两行都在框内**水平居中**（左对齐时窄的那行右侧会空出一块）。
+    /// 色值在框内**水平居中**（左对齐时窄的那行右侧会空出一块）。
     ///
     /// 断言方式：数每行的「墨迹左右边界」，圆心应落在框内区中心附近。
     /// 用**白色采样色**：默认的深灰 `[31,33,35]` 与深色主题背景几乎同色，
     /// 测不到色块、只测到文字，那就变成「文字居中」而不是「色块 + 文字整体居中」了。
     #[test]
-    fn both_lines_are_centered() {
+    fn color_value_is_centered() {
         let ui = base();
         let mut p = picker(400, 300);
         p.color = Some([255, 255, 255, 255]);
@@ -483,11 +435,8 @@ mod tests {
         let (_, bx) = split(r, ui);
         let center = bx.x as f32 + bx.w as f32 / 2.0;
         let pad = ui.f(PAD_BASE);
-        // 两行的竖向分区：色值行在框上半，提示行在框下半
-        for (name, y0, y1) in [
-            ("色值行", bx.y + 1, bx.y + bx.h / 2),
-            ("提示行", bx.y + bx.h / 2, bx.y + bx.h),
-        ] {
+        {
+            let (name, y0, y1) = ("色值行", bx.y + 1, bx.y + bx.h - 1);
             let (mut lo, mut hi) = (i32::MAX, i32::MIN);
             for y in y0..y1 {
                 for x in (bx.x + pad as i32)..(bx.x + bx.w - pad as i32) {

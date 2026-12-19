@@ -1,47 +1,57 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Drop 缩略图（OUT-5 / ADR 0062）。后台只处理像素，窗口与 OLE 在托盘线程上运行。
-
+//! Drop 预览及生命周期（OUT-5 / ADR 0063）。所有 HWND 与拖放都归托盘线程。
 mod drag;
+mod file;
+mod frame;
+#[cfg(test)]
+mod integration;
 mod layout;
+mod motion;
+mod repel;
 mod window;
 
-use std::cell::RefCell;
+use crate::settings::DropConfig;
+use frame::Frame;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tiny_skia::Pixmap;
-use windows::Win32::Foundation::{HINSTANCE, HWND};
+use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub(crate) struct Thumbnail {
     path: PathBuf,
-    // 已缩小、转换好通道顺序的自顶向下 DIB。无需再次加载原图。
-    bgra: Vec<u8>,
-    w: i32,
-    h: i32,
+    identity: Option<file::Identity>,
+    image: Arc<Pixmap>,
+    manual: Option<RECT>,
+    pushed: bool,
+    placed: RECT,
+    frame: Option<Frame>,
 }
 
 static PENDING: Mutex<Vec<Thumbnail>> = Mutex::new(Vec::new());
 thread_local! {
     static WINDOWS: RefCell<Vec<(HWND,Thumbnail)>>=const {RefCell::new(Vec::new())};
+    static CONFIG: Cell<DropConfig>=Cell::new(DropConfig::default());
 }
 
 impl Thumbnail {
     pub(crate) fn new(image: Pixmap, path: PathBuf, percent: f32) -> Option<Self> {
+        let identity = file::record(&path);
         let (w, h) = layout::scaled(image.width(), image.height(), percent);
         let scaled = if (w, h) == (image.width(), image.height()) {
             image
         } else {
             super::scale::resample(&image, w, h)?
         };
-        let mut bgra = scaled.take();
-        for pixel in bgra.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2);
-        }
         Some(Self {
             path,
-            bgra,
-            w: w as i32,
-            h: h as i32,
+            identity,
+            image: Arc::new(scaled),
+            manual: None,
+            pushed: false,
+            placed: RECT::default(),
+            frame: None,
         })
     }
 
@@ -54,11 +64,12 @@ pub(crate) fn report_failure() {
     crate::app::message_box(None, crate::i18n::SettingsKey::DropFailed.text(), MB_ICONERROR | MB_OK);
 }
 
-pub(crate) fn receive(instance: HINSTANCE, enabled: bool) {
+pub(crate) fn receive(instance: HINSTANCE, cfg: DropConfig) {
     let batch = std::mem::take(&mut *PENDING.lock().unwrap_or_else(|e| e.into_inner()));
-    if !enabled || batch.is_empty() {
+    if !cfg.enabled || batch.is_empty() {
         return;
     }
+    CONFIG.set(cfg);
     for preview in batch {
         if let Ok(hwnd) = window::create(instance) {
             WINDOWS.with_borrow_mut(|list| list.push((hwnd, preview)));
@@ -69,32 +80,145 @@ pub(crate) fn receive(instance: HINSTANCE, enabled: bool) {
     reflow();
 }
 
+pub(crate) fn configure(cfg: DropConfig) {
+    CONFIG.set(cfg);
+    if !cfg.enabled {
+        dismiss_all();
+    } else {
+        reflow();
+    }
+}
+
 fn reflow() {
+    reflow_after(None);
+}
+
+fn reflow_after(priority: Option<HWND>) {
+    let cfg = CONFIG.get();
     let work = crate::app::work_area_at(0, 0);
-    // SetWindowPos 和拖放可能重入窗口过程。跨 Win32 调用不持有列表的可变借用。
-    let (handles, sizes): (Vec<_>, Vec<_>) =
-        WINDOWS.with_borrow(|list| list.iter().map(|(hwnd, p)| (*hwnd, (p.w, p.h))).unzip());
-    for (hwnd, r) in handles.into_iter().zip(layout::arrange(work, &sizes)) {
+    // 手动放置的图不参与排版。移除或新建预览时，已拖动的图保持大小、位置和层次。
+    let jobs = WINDOWS.with_borrow_mut(|list| {
+        let sizes: Vec<_> = list
+            .iter()
+            .filter(|(_, p)| p.manual.is_none())
+            .map(|(_, p)| (p.image.width() as i32, p.image.height() as i32))
+            .collect();
+        let mut auto = layout::arrange(work, &sizes, cfg).into_iter();
+        let mut rects: Vec<_> = list
+            .iter()
+            .map(|(_, p)| p.manual.unwrap_or_else(|| auto.next().unwrap()))
+            .collect();
+        if !cfg.allow_overlap && sizes.len() != list.len() {
+            let original = rects.clone();
+            if !repel::settle(list, &mut rects, priority, cfg.spacing()) {
+                rects = original;
+                if !repel::settle(list, &mut rects, priority, 0) {
+                    // 完全没有空间时才整体缩排。
+                    let sizes: Vec<_> = list
+                        .iter()
+                        .map(|(_, p)| (p.image.width() as i32, p.image.height() as i32))
+                        .collect();
+                    rects = layout::arrange(work, &sizes, cfg);
+                }
+            }
+        }
+        list.iter_mut()
+            .zip(rects)
+            .filter_map(|((hwnd, p), r)| {
+                if motion::active(*hwnd) {
+                    return None;
+                }
+                p.pushed = false;
+                if p.manual.is_some() {
+                    p.manual = Some(r);
+                }
+                let frame = Frame::new(r, cfg);
+                let redraw = p.frame != Some(frame);
+                if !redraw && p.placed == r {
+                    return None;
+                }
+                p.placed = r;
+                p.frame = Some(frame);
+                Some((*hwnd, frame, frame.origin(r), redraw.then(|| p.image.clone())))
+            })
+            .collect::<Vec<_>>()
+    });
+    // Win32 可能重入，不跨窗口调用借用 WINDOWS。
+    for (hwnd, frame, pos, image) in jobs {
+        if let Some(img) = image
+            && !frame.present(hwnd, &img, pos)
+        {
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+            report_failure();
+            continue;
+        }
         unsafe {
             let _ = SetWindowPos(
                 hwnd,
-                Some(HWND_TOPMOST),
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                None,
+                pos.x,
+                pos.y,
+                0,
+                0,
+                SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
     }
 }
 
+fn moved(hwnd: HWND, dx: i32, dy: i32) {
+    WINDOWS.with_borrow_mut(|list| {
+        for (_, p) in list.iter_mut().filter(|(_, p)| p.pushed) {
+            p.manual = Some(p.placed);
+        }
+        if let Some((_, p)) = list.iter_mut().find(|(id, _)| *id == hwnd) {
+            let r = p.placed;
+            let next = RECT {
+                left: r.left + dx,
+                right: r.right + dx,
+                top: r.top + dy,
+                bottom: r.bottom + dy,
+            };
+            p.manual = Some(next);
+        }
+    });
+    reflow_after(Some(hwnd));
+}
+
 pub(crate) fn dismiss_all() {
-    let list = WINDOWS.take();
-    for (hwnd, _) in list {
+    dismiss(None, true);
+}
+
+pub(crate) fn clear() {
+    dismiss(None, CONFIG.get().keep_files);
+}
+
+fn dismiss(target: Option<HWND>, keep: bool) {
+    let batch = WINDOWS.with_borrow_mut(|list| {
+        list.extract_if(.., |(hwnd, _)| {
+            target.is_none_or(|t| t == *hwnd) && !motion::defer(*hwnd, keep)
+        })
+        .collect::<Vec<_>>()
+    });
+    let mut failed = Vec::new();
+    for (hwnd, p) in batch {
         unsafe {
             let _ = DestroyWindow(hwnd);
         }
+        if !keep && !file::remove(&p.path, p.identity.as_ref()) {
+            failed.push(p.path.display().to_string());
+        }
+    }
+    reflow();
+    if !failed.is_empty() {
+        let msg = format!(
+            "{}\n{}",
+            crate::i18n::SettingsKey::DropDeleteFailed.text(),
+            failed.join("\n")
+        );
+        crate::app::message_box(None, &msg, MB_ICONWARNING | MB_OK);
     }
 }
 

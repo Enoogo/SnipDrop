@@ -22,7 +22,7 @@ pub(super) fn help_rect(panel: &Panel) -> Option<SelRect> {
         _ => None,
     })?;
     let s = panel.scale;
-    let size = 14.0 * s;
+    let size = 15.0 * s;
     let spec = dwrite::FontSpec::new(size);
     let mut w: f32 = 0.0;
     for (name, desc) in VARS {
@@ -65,7 +65,7 @@ pub(in crate::settings::panel) fn draw_help(pixmap: &mut Pixmap, panel: &Panel) 
         [p.bg[0], p.bg[1], p.bg[2], 255],
         Some(p.border),
     );
-    let size = 14.0 * s;
+    let size = 15.0 * s;
     let pad = (12.0 * s) as i32;
     let line_h = (20.0 * s) as i32;
     for (i, (name, desc)) in VARS.iter().enumerate() {

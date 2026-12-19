@@ -96,17 +96,28 @@ impl Panel {
                 self.end_capture();
                 crate::output::quick::open_folder(&crate::longshot::debug::log_dir());
             }
-            // 官网（关于页）：用浏览器打开，落实「唯一官方下载渠道」
             RowId::DropEnabled => {
                 self.config.drop.enabled = !self.config.drop.enabled;
                 self.config_dirty = true;
             }
-            RowId::DropEdit if self.config.drop.enabled => {
-                self.config.drop.edit = !self.config.drop.edit;
+            RowId::DropEdit | RowId::DropKeep | RowId::DropShadow | RowId::DropRounded | RowId::DropOverlap => {
+                let d = &mut self.config.drop;
+                let field = match id {
+                    RowId::DropEdit => &mut d.edit,
+                    RowId::DropKeep => &mut d.keep_files,
+                    RowId::DropShadow => &mut d.shadow,
+                    RowId::DropOverlap => &mut d.allow_overlap,
+                    _ => &mut d.rounded,
+                };
+                *field = !*field;
                 self.config_dirty = true;
             }
-            RowId::DropScale if self.config.drop.enabled => {
-                crate::settings::panel::textbox::begin(self);
+            RowId::DropScale
+            | RowId::DropRadius
+            | RowId::DropDwellRadius
+            | RowId::DropDwellTime
+            | RowId::DropRepulsion => {
+                crate::settings::panel::textbox::begin(self, id);
             }
             RowId::Toolbar(slot) => {
                 self.end_capture();

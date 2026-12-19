@@ -14,9 +14,7 @@ use super::{
 
 /// 「工具栏」页（EDT-16）：五组 + 组内元素多列紧凑排布。
 /// 面板没有滚动条，五组 + 组内元素必须落在固定高内。
-/// 中文 5 列 / 7 行仍是 442 + 节标题 40 → 482 < 520，页脚提示留 12px
-/// （有 `toolbar_page::tests::hint_sits_below_last_row` 守门）；英文 / 日文降到 4 列后
-/// 行数变 8，靠 `toolbar_row_h` 收缩行高补回来。
+/// 行数增加时按可用高度等比调整。
 pub(super) fn toolbar_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
     let w = (W as f32 * s) as i32;
     let nav_w = (NAV_W as f32 * s) as i32;
@@ -50,7 +48,7 @@ pub(super) fn toolbar_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
 }
 
 /// 工具栏页列数：由「最长标签 + 左右内距 + 开关胶囊」在固定内容宽里量宽决定，上限
-/// `ToolbarGroup::MAX_COLUMNS`（5）。中文得 5 列，英文 / 日文自动降到 4 列。
+/// `ToolbarGroup::MAX_COLUMNS`（5）。中文得 5 列，英文自动降到 4 列。
 /// **不写 `if lang`**：新加一门语言不用改这里（issue #151 R2 / ADR 0047）。
 /// `width` 是内容区可用宽（已扣导航栏与左右边距）。
 pub(super) fn toolbar_columns(lang: crate::i18n::Lang, s: f32, width: i32) -> usize {
@@ -105,7 +103,7 @@ fn toolbar_row_h(s: f32, cols: i32) -> i32 {
     if rows == 0 {
         return full_h;
     }
-    // 页脚提示占 26px（`hint_y`）+ 4px 呼吸空间
+    // 下方保留 30px 留白。
     let avail = (H - CONTENT_HEADER_H as i32 - GROUP_H * groups - 30) as f32 * s;
     ((avail / rows as f32) as i32).clamp((32.0 * s) as i32, full_h)
 }
@@ -121,19 +119,17 @@ mod tests {
         FontSpec::from_parts(&Arc::from(lang.ui_family()), 16.0 * s, false, false)
     }
 
-    /// 工具栏页列数：中文 5 列（与引入 i18n 前一致），英文 / 日文自动降到 4 列。
+    /// 工具栏页列数：中文 5 列（与引入 i18n 前一致），英文自动降到 4 列。
     /// 这条是「加语言不改代码」的实测锚点 —— 掉到 3 列说明文案变长了，
     /// 去缩短标签，而不是继续降列数（3 列会把页高顶爆）。
     #[test]
     fn toolbar_columns_follow_label_width() {
         let width = W - NAV_W - PAD * 2;
         assert_eq!(toolbar_columns(Lang::ZhHans, 1.0, width), 5, "中文应保持 5 列");
-        assert_eq!(toolbar_columns(Lang::ZhHant, 1.0, width), 5, "繁中与简中同宽");
         assert_eq!(toolbar_columns(Lang::En, 1.0, width), 4, "英文应降到 4 列");
-        assert_eq!(toolbar_columns(Lang::Ja, 1.0, width), 4, "日文应降到 4 列");
     }
 
-    /// 四门语言 × 四档缩放：每格的「标签 + 开关」都装得进单元格（不靠省略号掩盖溢出）。
+    /// 两种语言 × 四档缩放：每格的「标签 + 开关」都装得进单元格（不靠省略号掩盖溢出）。
     #[test]
     fn toolbar_cells_fit_label_and_toggle() {
         for lang in Lang::ALL {

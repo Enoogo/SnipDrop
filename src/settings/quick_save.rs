@@ -9,8 +9,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::SettingsKey as K;
 
-/// 默认保存目录（`%USERPROFILE%\Pictures\snipdrop`）。
-pub const DEFAULT_DIR: &str = r"%USERPROFILE%\Pictures\snipdrop";
+/// 未自定义目录时随 exe 移动。
+fn default_dir() -> String {
+    std::env::current_exe()
+        .map(|exe| exe.with_file_name("Temp"))
+        .unwrap_or_else(|_| std::path::PathBuf::from("Temp"))
+        .to_string_lossy()
+        .into_owned()
+}
 /// 默认文件名模板（不含扩展名；与旧的「日期 + 时间」命名等价）。
 pub const DEFAULT_NAME: &str = "snipdrop_$yyyy$-$MM$-$dd$_$HH$-$mm$-$ss$";
 
@@ -78,7 +84,7 @@ impl ExistingFile {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QuickSaveConfig {
-    /// 保存目录（资源管理器选择）。`None` = 未设置，用 [`DEFAULT_DIR`]。
+    /// 保存目录（资源管理器选择）。`None` = 未设置，用 程序目录下的 Temp。
     /// 仍支持 `%VAR%` 展开（迁移自旧的整条路径模板时目录段可能带变量）。
     pub dir: Option<String>,
     /// 文件名模板（**不含扩展名**，可含 `$yyyy$` 等变量）。`None` = 用 [`DEFAULT_NAME`]。
@@ -115,8 +121,8 @@ impl QuickSaveConfig {
         self.dir
             .as_deref()
             .filter(|d| !d.trim().is_empty())
-            .unwrap_or(DEFAULT_DIR)
-            .to_string()
+            .map(str::to_owned)
+            .unwrap_or_else(default_dir)
     }
 
     /// 生效文件名模板（未设置时用默认）。
@@ -168,7 +174,7 @@ impl QuickSaveConfig {
 mod tests {
     use super::*;
 
-    /// 默认值：目录走 `Pictures\snipdrop`、文件名是日期 + 时间模板；
+    /// 默认值：目录走 程序旁的 `Temp`、文件名是日期 + 时间模板；
     /// 同名自动加序号、显示通知、不复制剪贴板、PNG。
     #[test]
     fn defaults_match_decisions() {
@@ -177,11 +183,14 @@ mod tests {
         assert_eq!(d.on_exist, ExistingFile::Rename);
         assert!(d.notify, "通知默认开");
         assert!(!d.also_copy, "复制剪贴板默认关");
-        assert_eq!(d.dir_or_default(), DEFAULT_DIR);
+        assert_eq!(
+            std::path::PathBuf::from(d.dir_or_default()),
+            std::env::current_exe().unwrap().parent().unwrap().join("Temp")
+        );
         assert_eq!(d.name_or_default(), DEFAULT_NAME);
         assert_eq!(
             d.template(),
-            format!(r"{DEFAULT_DIR}\{DEFAULT_NAME}"),
+            format!(r"{}\{DEFAULT_NAME}", default_dir()),
             "完整模板应是目录 + 文件名"
         );
     }
@@ -200,7 +209,7 @@ mod tests {
             name: Some("".into()),
             ..Default::default()
         };
-        assert_eq!(cfg.dir_or_default(), DEFAULT_DIR, "空目录回退默认");
+        assert_eq!(cfg.dir_or_default(), default_dir(), "空目录回退默认");
         assert_eq!(cfg.name_or_default(), DEFAULT_NAME, "空文件名回退默认");
     }
 
@@ -267,7 +276,7 @@ mod tests {
         // 旧配置（0.12 及以前）没有 [quick_save] 段
         let old: crate::settings::Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
         assert_eq!(old.quick_save.dir, None);
-        assert_eq!(old.quick_save.dir_or_default(), DEFAULT_DIR);
+        assert_eq!(old.quick_save.dir_or_default(), default_dir());
     }
 
     /// 格式与同名策略的标签齐全（下拉按 `ALL` 渲染，标签为空会画出空格子）。

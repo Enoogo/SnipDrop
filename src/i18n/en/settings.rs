@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 设置面板文案：English。
-//!
-//! **未经母语者校对**（ADR 0047）。刻意用短词控制量宽（issue #151 R6）：
-//! 工具栏格子只有约 83px（英文下自动降到 4 列），整行标签区约 288px。
-//! 所以 `Highlight → Marker`、`Long screenshot → Long shot`、`Reset all` 这类缩短是
-//! **布局约束**，不是文风偏好；要改长名前先量宽。
+//! Settings (US English, I18N). Compact labels for the four-column toolbar grid.
 
 use crate::i18n::SettingsKey;
 
@@ -19,28 +14,55 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         NavAppearance => "Appearance",
         NavDrop => "Drop",
         DropEnabled => "Enable Drop",
-        DropEdit => "Show editor after capture",
+        DropEdit => "Edit after capture",
         DropScale => "Thumbnail size",
-        DropScaleHint => "Enter a percentage above 0 and up to 100. Press Enter to apply.",
-        DropSaveHint => "Quick Save stores the file and pins a preview in the top left.",
-        DropMoveHint => "Drag to a folder to move the file, or to an app that accepts files.",
-        DropDismissHint => "Right-click to dismiss a preview and keep the file.",
-        DropFailed => "Cannot display or drag the preview. Check the file location.",
+        DropKeep => "Keep files when dismissing thumbnails",
+        DropShadow => "Show shadows",
+        DropRounded => "Round thumbnail corners",
+        DropRadius => "Corner radius",
+        DropOverlap => "Allow thumbnails to overlap",
+        DropRepulsion => "Minimum spacing",
+        DropRepulsionHelp => {
+            "Nearby thumbnails move aside to keep this much space between their edges. Set it to 0 to let the edges touch."
+        }
+        DropCorner => "Starting corner",
+        DropOrder => "Fill order",
+        TopLeft => "Top left",
+        TopRight => "Top right",
+        BottomLeft => "Bottom left",
+        BottomRight => "Bottom right",
+        RowsFirst => "Fill rows first",
+        ColumnsFirst => "Fill columns first",
+        DropDwellRadius => "Hover radius",
+        DropDwellTime => "Hover time",
+        KeyClearDrop => "Clear all thumbnails",
+        DropDeleteFailed => "These files may have changed or may be in use. SnipDrop left them in place.",
+        LogHelp => "You can delete these logs at any time. They don’t contain passwords.",
+        DirHelp => "Click the path to choose a different folder.",
+        DropDwellHelp => {
+            "Hold the pointer within this radius until the hover time has passed. Release to drop the file."
+        }
+        DropSaveHint => "Drop uses your Save settings and keeps the image at its original size.",
+        DropMoveHint => "Drag to reposition a thumbnail. Press Esc to cancel.",
+        DropDismissHint => {
+            "When this is off, right-clicking a thumbnail or clearing all thumbnails deletes the associated files."
+        }
+        DropFailed => "Couldn’t display or drag the thumbnail. Check the saved file and try again.",
 
         GeneralAutostart => "Start with Windows",
-        GeneralConfirmCancel => "Press Esc / right-click twice to exit",
+        GeneralConfirmCancel => "Press Esc or right-click twice to exit",
         GeneralLanguage => "Language",
-        GeneralPinOriginal => "Pin at original position",
-        GeneralPinCenter => "Pin at screen center",
-        GeneralDoubleClickCopy => "Double-click selection: copy",
-        GeneralDoubleClickPin => "Double-click selection: pin",
-        GeneralWindowSnap => "Window snap",
-        GeneralControlSnap => "Control-level snap",
-        GeneralKeyHints => "Shortcut hints",
-        GeneralColorPicker => "Color picker & magnifier",
-        GeneralOpenLogFolder => "Long shot log (no passwords)",
+        GeneralPinOriginal => "Pin at the original location",
+        GeneralPinCenter => "Pin at the center of the screen",
+        GeneralDoubleClickCopy => "Double-click to copy the selection",
+        GeneralDoubleClickPin => "Double-click to pin the selection",
+        GeneralWindowSnap => "Snap to windows",
+        GeneralControlSnap => "Snap to controls",
+        GeneralKeyHints => "Show shortcut help",
+        GeneralColorPicker => "Color picker and magnifier",
+        GeneralOpenLogFolder => "Scrolling capture logs",
         GeneralOpenLogFolderBtn => "Open log folder",
-        LanguageFollowSystem => "Follow system",
+        LanguageFollowSystem => "Use system language",
 
         GroupTools => "Tools",
         GroupColors => "Colors",
@@ -49,10 +71,10 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GroupFile => "Files",
 
         ToolMove => "Move",
-        ToolRect => "Rect",
+        ToolRect => "Rectangle",
         ToolArrow => "Arrow",
         ToolText => "Text",
-        ToolHighlight => "Marker",
+        ToolHighlight => "Highlighter",
         ToolBlur => "Blur",
         ToolGlow => "Spotlight",
         ToolNumber => "Number",
@@ -69,43 +91,42 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotLine => "Stroke",
         SlotUndo => "Undo",
         SlotRedo => "Redo",
-        SlotTextRow => "Font row",
+        SlotTextRow => "Text tools",
         SlotPin => "Pin",
-        SlotLongshot => "Long shot",
+        SlotLongshot => "Scroll",
         SlotCopy => "Copy",
         SlotSave => "Save",
         SlotQuickSave => "Quick save",
-        ToolbarFooterHint => "Copy / Save hidden; Enter copies, Ctrl+S saves",
+        ToolbarFooterHint => {
+            "Press Enter to copy even if the button is hidden. You can set a shortcut for saving under Shortcuts."
+        }
 
         KeyTabCapture => "Capture",
         KeyTabOutput => "Output",
         KeyTabTools => "Tools",
         KeyShot => "Screenshot",
         KeyRecapture => "Recapture",
-        KeyFullscreen => "Fullscreen",
-        KeyLastArea => "Last area",
+        KeyFullscreen => "Full screen",
+        KeyLastArea => "Last region",
         KeySave => "Save",
         KeyQuickSave => "Quick save",
-        KeyPinBorder => "Pin border",
-        KeyLongshot => "Long shot",
+        KeyPinBorder => "Toggle border",
+        KeyLongshot => "Scroll capture",
         KeyResetAll => "Reset all",
-        KeyHintLabel => "Note",
         KeyCapturing => "Press a key…",
-        KeyUnbound => "Unset",
-        KeyMouseMiddle => "Middle click",
+        KeyUnbound => "Not set",
+        KeyMouseMiddle => "Middle button",
         KeyMouseSide1 => "Mouse side 1",
         KeyMouseSide2 => "Mouse side 2",
         KeyUnknown => "Key {vk}",
-        KeyConflict => "Key {name} is already used by another shortcut.",
-        KeyClearConfirm => {
-            "After clearing \u{201c}{name}\u{201d}, {name} is only available from the tray menu.\nClear it?"
-        }
-        KeyResetConfirm => "Resetting overwrites all {count} shortcut settings (including cleared ones).\nReset?",
-        KeyModifierNote => "Unmodified keys override other apps; prefer Ctrl/Alt",
+        KeyConflict => "This shortcut is already assigned to {name}.",
+        KeyClearConfirm => "Clear the shortcut for “{name}”? You can still use the tray menu.",
+        KeyResetConfirm => "Reset all {count} shortcuts to their defaults? This will replace your custom shortcuts.",
+        KeyModifierNote => "Shortcuts without modifiers can override keys in other apps. Try adding Ctrl or Alt.",
 
-        SaveNotify => "Show a toast after quick save",
-        SaveAlsoCopy => "Also copy to clipboard",
-        SaveDir => "Save location (click to change)",
+        SaveNotify => "Show a notification after a quick save",
+        SaveAlsoCopy => "Also copy to the clipboard",
+        SaveDir => "Save location",
         SaveName => "File name",
         SaveFormat => "Format",
         SaveOnExist => "If the file exists",
@@ -125,7 +146,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
             "Too many files with the same name: \u{201c}{stem}-1\u{201d} to \u{201c}{stem}-9999\u{201d} are all taken. Clean up the folder or set \u{201c}If the file exists\u{201d} to \u{201c}Overwrite\u{201d}."
         }
         SaveDirCreateFailed => "Could not create folder {dir}: {e}",
-        ExistingRename => "Auto-number",
+        ExistingRename => "Add a number",
         ExistingOverwrite => "Overwrite",
 
         VarYear => "Four-digit year, e.g. 2026",
@@ -135,10 +156,10 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         VarHour => "Two-digit hour (24h) 00\u{2013}23",
         VarMinute => "Two-digit minute 00\u{2013}59",
         VarSecond => "Two-digit second 00\u{2013}59",
-        VarTimestamp => "Unix milliseconds (never collides in the same second)",
+        VarTimestamp => "Unix time in milliseconds",
         VarEnv => "Environment variable, e.g. %USERPROFILE%, %TEMP%",
 
-        ThemeFollowSystem => "Follow system",
+        ThemeFollowSystem => "Use system theme",
         ThemeLight => "Light",
         ThemeDark => "Dark",
         ScaleAuto => "UI scale \u{b7} Auto",

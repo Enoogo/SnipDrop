@@ -56,7 +56,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             overlay.clear_cancel_arm();
             // 按下即隐藏悬浮提示（EDT-10）：拖拽时气泡不应挡住标注
             overlay.hide_tip();
-            overlay.on_lbutton_down(x, y);
+            if !overlay.click_help(x, y) {
+                overlay.on_lbutton_down(x, y);
+            }
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
@@ -81,7 +83,6 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             // 只有采样点 / 颜色 / 浮层矩形变了才重绘（同一像素内移动直接跳过）。
             overlay.on_picker_move(x, y);
             // 首屏快捷键提示：鼠标压上去就隐藏（ADR 0057，无动画）
-            overlay.track_hints(x, y);
             LRESULT(0)
         }
         // 定时器全靠 wparam 区分用途（ID 唯一性由 `tests::timer_ids_are_unique` 守门）：
@@ -113,7 +114,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            overlay.on_lbutton_up();
+            if !std::mem::take(&mut overlay.hints.pressed) {
+                overlay.on_lbutton_up();
+            }
             LRESULT(0)
         }
         WM_MOUSEWHEEL => {
@@ -144,7 +147,9 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         WM_LBUTTONDBLCLK => {
             let x = (lparam.0 & 0xFFFF) as u16 as i16 as i32;
             let y = ((lparam.0 >> 16) & 0xFFFF) as u16 as i16 as i32;
-            overlay.on_lbutton_dblclick(x, y);
+            if !overlay.click_help(x, y) {
+                overlay.on_lbutton_dblclick(x, y);
+            }
             LRESULT(0)
         }
         // 再次截图（issue #118）：本线程只注册了这一个全局热键（`recapture::register`）

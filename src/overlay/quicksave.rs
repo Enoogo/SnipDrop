@@ -192,12 +192,11 @@ impl Overlay {
 mod tests {
     use super::*;
 
-    /// 默认键位：Ctrl+S 只命中保存，Alt+S 只命中快速保存，裸 S 两者都不命中。
+    /// 自定义键位：Ctrl+S 只命中保存，Alt+S 只命中快速保存，裸 S 两者都不命中。
     #[test]
     fn combo_match_requires_exact_modifiers() {
-        let cfg = crate::settings::Config::default();
-        let (save_k, save_m) = (cfg.hotkey.save_key, cfg.hotkey.save_modifiers);
-        let (quick_k, quick_m) = (cfg.hotkey.quick_save_key, cfg.hotkey.quick_save_modifiers);
+        let (save_k, save_m) = (0x53, MOD_CTRL_BIT);
+        let (quick_k, quick_m) = (0x53, MOD_ALT_BIT);
 
         // 保存：Ctrl+S
         assert!(combo_match(save_k, save_m, 0x53, true, false, false, false));

@@ -200,7 +200,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         WM_OVERLAY_DONE => {
             if let Some(app) = app_from(hwnd) {
-                crate::pin::drop::receive(app.hinstance, app.config.drop.enabled);
+                crate::pin::drop::receive(app.hinstance, app.config.drop);
                 app.register_hotkeys(); // 重注册截图期间撤销的贴图热键
                 // 本次保存用过对话框的话，记住格式与目录供下次默认（OUT-2）
                 let mut changed = false;

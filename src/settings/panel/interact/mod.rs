@@ -74,12 +74,20 @@ impl Panel {
             return;
         }
         // 变量说明浮层展开时：任意点击先收起它，并吞掉这次点击（防止误触后面的控件）
+        if self.help.take().is_some() {
+            return;
+        }
         if self.var_help {
             self.var_help = false;
             return;
         }
         // 文本编辑中：任何点击先提交（输入框外点击 = 结束编辑）
         super::textbox::commit(self);
+        if let Some(key) = super::info::hit(self, x, y) {
+            self.end_capture();
+            self.help = Some(key);
+            return;
+        }
         // 左侧导航：切换分类
         if x < self.nav_w() {
             let nh = (NAV_H as f32 * self.scale) as i32;

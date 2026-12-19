@@ -10,6 +10,7 @@ pub mod capture;
 pub mod diagnose;
 pub mod editor;
 pub mod i18n;
+mod info;
 pub mod longshot;
 pub mod output;
 pub mod overlay;

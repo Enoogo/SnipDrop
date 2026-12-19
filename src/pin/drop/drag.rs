@@ -3,15 +3,18 @@
 //! 复制型目标可能稍后才读取文件。源端永不自行删除或按鼠标位置猜测目录。
 
 use std::path::Path;
-use windows::Win32::Foundation::{GlobalFree, HWND};
+use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, GlobalFree, S_OK};
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Ole::{DROPEFFECT, DROPEFFECT_NONE, DoDragDrop, IDropSource, IDropSource_Impl};
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_MOVE, OleInitialize, OleUninitialize, ReleaseStgMedium};
+use windows::Win32::System::SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS};
 use windows::Win32::UI::Shell::{
     BHID_DataObject, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PREFERREDDROPEFFECT, IShellItem,
-    SHCreateItemFromParsingName, SHDoDragDrop,
+    SHCreateItemFromParsingName,
 };
+use windows::core::{BOOL, HRESULT, implement};
 use windows::core::{HSTRING, Result};
 
 struct Ole;
@@ -90,11 +93,35 @@ fn read_effect(data: &IDataObject, id: u16) -> Option<u32> {
     }
 }
 
-pub(super) fn send(hwnd: HWND, path: &Path) -> Result<bool> {
+#[implement(IDropSource)]
+pub(super) struct Source;
+
+impl IDropSource_Impl for Source_Impl {
+    fn QueryContinueDrag(&self, escape: BOOL, buttons: MODIFIERKEYS_FLAGS) -> HRESULT {
+        if !super::motion::continue_ole(escape.as_bool()) {
+            DRAGDROP_S_CANCEL
+        } else if !buttons.contains(MK_LBUTTON) {
+            DRAGDROP_S_DROP
+        } else {
+            S_OK
+        }
+    }
+    fn GiveFeedback(&self, _effect: DROPEFFECT) -> HRESULT {
+        DRAGDROP_S_USEDEFAULTCURSORS
+    }
+}
+
+pub(super) fn send(path: &Path) -> Result<bool> {
     let _ole = Ole::init()?;
     let data = data_object(path)?;
     let effects = DROPEFFECT_MOVE | DROPEFFECT_COPY;
-    let result = unsafe { SHDoDragDrop(Some(hwnd), &data, None, effects)? };
+    let source: IDropSource = Source.into();
+    let mut result = DROPEFFECT_NONE;
+    let status = unsafe { DoDragDrop(&data, &source, effects, &mut result) };
+    status.ok()?;
+    if status != DRAGDROP_S_DROP {
+        return Ok(false);
+    }
     // 资源管理器完成优化移动时返回值可以是 NONE，实际操作另存于数据对象中。
     let logical = unsafe { RegisterClipboardFormatW(CFSTR_LOGICALPERFORMEDDROPEFFECT) };
     Ok(result.0 & effects.0 != 0

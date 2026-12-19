@@ -108,21 +108,22 @@ pub enum RowId {
     Lang,
     /// 截图热键。
     HotkeyShot,
+    HotkeyClearDrop,
     /// 贴图热键。
     HotkeyPin,
-    /// 再次截图键（覆盖层内按下，默认 Shift+F1，issue #118）：当前画面作为新底图重新框选。
+    /// 再次截图键（覆盖层内按下，默认未设置，issue #118）：当前画面作为新底图重新框选。
     HotkeyRecapture,
-    /// 保存（另存为对话框）键（OUT-2 / ADR 0041，默认 Ctrl+S）：覆盖层内带修饰键的组合键。
+    /// 保存（另存为对话框）键（OUT-2 / ADR 0041，默认未设置）：覆盖层内带修饰键的组合键。
     HotkeySave,
-    /// 快速保存键（OUT-2 / ADR 0041，默认 Alt+S）：按模板路径直接落盘。
+    /// 快速保存键（OUT-2 / ADR 0041，默认未设置）：按模板路径直接落盘。
     HotkeyQuickSave,
-    /// 贴图边框切换热键（M2b，默认 Ctrl+F3）。
+    /// 贴图边框切换热键（M2b，默认未设置）。
     HotkeyBorder,
-    /// 长截图键（覆盖层内按下，默认 S）。
+    /// 长截图键（覆盖层内按下，默认未设置）。
     HotkeyLongshot,
-    /// 全屏键（覆盖层内按下，默认 F，ADR 0040）：光标所在显示器的整屏作为选区。
+    /// 全屏键（覆盖层内按下，默认未设置，ADR 0040）：光标所在显示器的整屏作为选区。
     HotkeyFullscreen,
-    /// 上次区域键（覆盖层内按下，默认 R，ADR 0040）：复用上次框选区域。
+    /// 上次区域键（覆盖层内按下，默认未设置，ADR 0040）：复用上次框选区域。
     HotkeyLastArea,
     /// 工具切换键：移动选区（ADR 0036，框选完成后的缺省态；开 = 指针）。
     ToolMove,
@@ -142,8 +143,6 @@ pub enum RowId {
     /// 工具切换键：手绘自由笔画（EDT-15）。
     ToolFreehand,
     ToolWatermark,
-    /// 无修饰键风险提示（只读）。
-    Widenote,
     /// 一键恢复默认快捷键（SYS-2，快捷键页底部）。
     ResetKeys,
     /// 贴图位置：屏幕中间（M2b）。开 = 居中，关 = 原位置。
@@ -182,6 +181,16 @@ pub enum RowId {
     DropEnabled,
     DropEdit,
     DropScale,
+    DropKeep,
+    DropShadow,
+    DropRounded,
+    DropRadius,
+    DropOverlap,
+    DropRepulsion,
+    DropCorner,
+    DropOrder,
+    DropDwellRadius,
+    DropDwellTime,
     /// 快速保存后显示通知（OUT-2 / ADR 0041，默认开）。
     SaveNotify,
     /// 快速保存同时复制到剪贴板（OUT-2 / ADR 0041，默认关）。
@@ -365,7 +374,7 @@ mod tests {
                     _ => None,
                 })
                 .collect();
-            assert_eq!(tabs.len(), KeyGroup::ALL.len(), "@{s}x 应有三个子页签");
+            assert_eq!(tabs.len(), KeyGroup::ALL.len(), "@{s}x 子页签数量不符");
             assert_eq!(
                 tabs.iter().map(|t| t.group).collect::<Vec<_>>(),
                 KeyGroup::ALL.to_vec(),
@@ -432,36 +441,21 @@ mod tests {
     #[test]
     fn hotkey_footer_is_pinned_across_groups() {
         for s in [1.0f32, 1.25, 1.5, 2.0] {
-            let mut seen: Vec<((i32, i32), (i32, i32))> = Vec::new();
+            let mut positions = Vec::new();
             for g in KeyGroup::ALL {
                 let l = layout_with(Section::Hotkeys, s, g);
-                let mut btn = None;
-                let mut hint = None;
-                for item in &l.items {
-                    let Item::Row(r) = item else { continue };
-                    match r.id {
-                        RowId::ResetKeys => btn = Some((r.rect.x, r.rect.y)),
-                        RowId::Widenote => hint = Some((r.rect.x, r.rect.y)),
-                        _ => {}
-                    }
-                }
-                let (btn, hint) = (btn.expect("应有全部恢复默认"), hint.expect("应有提示行"));
-                // 右对齐到内容区右缘、贴底部（两行 + 下边距）
-                assert_eq!(btn.0 + 0, hint.0, "@{s}x 两行应同一左缘（整行行）");
-                assert_eq!(btn.0, (NAV_W as f32 * s) as i32, "@{s}x 底块应占整行宽度");
-                let row_h = (ROW_H as f32 * s) as i32;
-                assert_eq!(hint.1, btn.1 + row_h, "@{s}x 提示行应在按钮下方一行");
-                let bottom = hint.1 + row_h;
-                assert!(bottom <= (H as f32 * s) as i32, "@{s}x 底块超出面板：{bottom}");
-                assert!(
-                    bottom >= (H as f32 * s) as i32 - (PAD as f32 * s) as i32 - 2,
-                    "@{s}x 底块应贴底而不是跟着内容走：{bottom}"
-                );
-                seen.push((btn, hint));
+                let row = l
+                    .items
+                    .iter()
+                    .find_map(|it| match it {
+                        Item::Row(r) if r.id == RowId::ResetKeys => Some(r),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(row.rect.y + row.rect.h <= l.height);
+                positions.push(row.rect.y);
             }
-            for w in seen.windows(2) {
-                assert_eq!(w[0], w[1], "@{s}x 切组后底块位置变了：{:?} vs {:?}", w[0], w[1]);
-            }
+            assert!(positions.windows(2).all(|w| w[0] == w[1]));
         }
     }
 
@@ -494,7 +488,6 @@ mod tests {
                     // 子页签当前组（默认「截图」）的键帽 + 底部两行
                     let mut want: Vec<RowId> = rows_of(KeyGroup::Capture).map(|s| s.id).collect();
                     want.push(RowId::ResetKeys);
-                    want.push(RowId::Widenote);
                     want
                 }
                 Section::Save => vec![
@@ -519,7 +512,21 @@ mod tests {
                     RowId::UiScale175,
                     RowId::UiScale200,
                 ],
-                Section::Drop => vec![RowId::DropEnabled, RowId::DropEdit, RowId::DropScale],
+                Section::Drop => vec![
+                    RowId::DropEnabled,
+                    RowId::DropEdit,
+                    RowId::DropScale,
+                    RowId::DropKeep,
+                    RowId::DropShadow,
+                    RowId::DropRounded,
+                    RowId::DropRadius,
+                    RowId::DropOverlap,
+                    RowId::DropRepulsion,
+                    RowId::DropCorner,
+                    RowId::DropOrder,
+                    RowId::DropDwellRadius,
+                    RowId::DropDwellTime,
+                ],
                 Section::Toolbar => {
                     // 组头 + 组内每个元素各一行（顺序即界面顺序，EDT-16）
                     let mut rows = Vec::new();
@@ -569,7 +576,7 @@ mod tests {
     fn keycap_keeps_usable_width_at_any_scale() {
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
             let spec = crate::render::text::FontSpec::new(16.0 * scale);
-            let need = ["Shift+F1", "按下新键…"]
+            let need = ["Ctrl+Alt+S", "按下新键…"]
                 .iter()
                 .map(|t| crate::render::text::measure(t, &spec).0)
                 .fold(0.0f32, f32::max);

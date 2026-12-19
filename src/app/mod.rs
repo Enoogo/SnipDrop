@@ -81,6 +81,7 @@ static OVERLAY_RUNNING: AtomicBool = AtomicBool::new(false);
 pub const ID_TRAY: u32 = 1;
 pub const ID_HOTKEY_SHOT: i32 = 101;
 pub const ID_HOTKEY_PIN: i32 = 102;
+pub const ID_HOTKEY_CLEAR_DROP: i32 = 103;
 
 /// 托盘菜单项 id（供 `tray` 子模块使用）。
 pub const IDM_SHOT: usize = 40001;

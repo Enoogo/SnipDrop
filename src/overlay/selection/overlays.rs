@@ -36,8 +36,7 @@ impl Overlay {
         if let Some(rect) = self.hints.rect
             && intersect_rect(expand_rect(rect, 2), region).is_some()
         {
-            let rows = self.hints_rows();
-            crate::overlay::hints::paint(&mut self.display, rect, &rows, self.ui);
+            self.draw_hints(rect);
         }
     }
 }

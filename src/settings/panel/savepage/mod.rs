@@ -49,7 +49,7 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
     match row.id {
         // 下拉行：保存页的格式 / 同名策略、通用页的界面语言（I18N-1 / ADR 0047）、
         // 关于页的更新模式（SYS-7 / ADR 0061）
-        RowId::QuickFormat | RowId::QuickOnExist | RowId::Lang => {
+        RowId::QuickFormat | RowId::QuickOnExist | RowId::Lang | RowId::DropCorner | RowId::DropOrder => {
             let open = panel.open_select == Some(row.id);
             select::draw_select(pixmap, panel, row, select::select_value(panel, row.id), open);
         }
@@ -101,7 +101,7 @@ pub(super) fn on_click(panel: &mut Panel, id: RowId) -> bool {
             panel.config_dirty = true;
         }
         // 文件名模板：点进去编辑（可含变量，不含扩展名）
-        RowId::QuickName => super::textbox::begin(panel),
+        RowId::QuickName => super::textbox::begin(panel, id),
         // 保存位置：用资源管理器选目录（ADR 0041：路径不靠手打）
         RowId::QuickDir => {
             let current = Path::new(&dir_text(panel)).to_path_buf();
@@ -111,7 +111,7 @@ pub(super) fn on_click(panel: &mut Panel, id: RowId) -> bool {
             }
         }
         // 下拉：点开列表（再点一次收起），选项由 `on_list_click` 写回
-        RowId::QuickFormat | RowId::QuickOnExist | RowId::Lang => {
+        RowId::QuickFormat | RowId::QuickOnExist | RowId::Lang | RowId::DropCorner | RowId::DropOrder => {
             panel.open_select = if panel.open_select == Some(id) { None } else { Some(id) };
             panel.select_hover = None;
         }

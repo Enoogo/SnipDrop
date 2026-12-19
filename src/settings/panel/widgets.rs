@@ -5,14 +5,12 @@
 
 use tiny_skia::Pixmap;
 
-use crate::i18n::SettingsKey as K;
 use crate::overlay::geometry::SelRect;
 use crate::overlay::shape::{rounded_rect, rounded_rect_outline};
 use crate::settings::ThemeSetting;
 
 use super::Panel;
 use super::controls::{Row, RowId};
-use super::draw::draw_right_text;
 
 /// 某个开关行当前是否为「开」。返回 `None` 表示该行不是开关。
 ///
@@ -39,6 +37,10 @@ pub(super) fn toggle_on(panel: &Panel, id: RowId) -> Option<bool> {
         // 快速保存的两个开关（OUT-2 / ADR 0041）
         RowId::DropEnabled => panel.config.drop.enabled,
         RowId::DropEdit => panel.config.drop.edit,
+        RowId::DropKeep => panel.config.drop.keep_files,
+        RowId::DropShadow => panel.config.drop.shadow,
+        RowId::DropRounded => panel.config.drop.rounded,
+        RowId::DropOverlap => panel.config.drop.allow_overlap,
         RowId::SaveNotify => panel.config.quick_save.notify,
         RowId::SaveCopy => panel.config.quick_save.also_copy,
         // 工具栏元素显隐（EDT-16）：纯视觉开关，默认全开
@@ -123,13 +125,7 @@ pub(super) fn draw_readonly(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
     // 保存位置 / 预览两行的值由 `savepage` 绘（右对齐 + 尾部截断；ADR 0041）
     if matches!(row.id, RowId::QuickPreview | RowId::QuickDir) {
         super::savepage::draw(pixmap, panel, row);
-        return;
     }
-    let text = match row.id {
-        RowId::Widenote => K::KeyModifierNote.text(),
-        _ => "",
-    };
-    draw_right_text(pixmap, panel, row, text);
 }
 
 #[cfg(test)]

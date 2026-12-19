@@ -35,7 +35,7 @@ fn finish(overlay: &mut Overlay, instance: HINSTANCE) {
     }
     overlay.on_quick_saved();
     assert!(!overlay.cancelled && !overlay.quick.pending && !overlay.toast_visible());
-    drop::receive(instance, true);
+    drop::receive(instance, overlay.quick.drop);
 }
 
 fn rect(hwnd: HWND) -> RECT {
@@ -62,6 +62,26 @@ fn drop_capture_and_edited_save() {
     cfg.quick_save.on_exist = ExistingFile::Overwrite;
     cfg.window_snap = false;
     cfg.color_picker = false;
+    let mut help = Overlay::new(
+        crate::capture::CapturedScreen {
+            width: 1024,
+            height: 640,
+            origin_x: 0,
+            origin_y: 0,
+            rgba: vec![255; 1024 * 640 * 4],
+        },
+        crate::app::capture_options(&cfg),
+    )
+    .unwrap();
+    help.hwnd = hwnd;
+    help.prime_hints();
+    let icon = help.hints.rect.unwrap();
+    assert!(!help.click_help(300, 110));
+    assert!(help.click_help(icon.x + 4, icon.y + 4));
+    let panel = help.hints.rect.unwrap();
+    assert!(panel.w > icon.w && panel.h > icon.h);
+    assert!(help.click_help(icon.x + 4, icon.y + 4));
+    assert_eq!(help.hints.rect, Some(icon));
     let normal = overlay(&cfg, hwnd);
     assert!(normal.bar.is_some() && !normal.quick.pending);
     cfg.drop.enabled = true;
@@ -86,11 +106,11 @@ fn drop_capture_and_edited_save() {
     let work = crate::app::work_area_at(0, 0);
     assert_eq!(
         (a.left, a.top, a.right - a.left, a.bottom - a.top),
-        (work.left, work.top, 80, 40)
+        (work.left - 10, work.top - 10, 140, 80)
     );
     assert_eq!(
         (b.left, b.top, b.right - b.left, b.bottom - b.top),
-        (a.right, a.top, 200, 100)
+        (a.right - 20 + i32::from(cfg.drop.repulsion), a.top, 220, 120)
     );
     assert_ne!(visible[0].1, visible[1].1);
     for (i, (_, file)) in visible.iter().enumerate() {
@@ -101,7 +121,7 @@ fn drop_capture_and_edited_save() {
     unsafe {
         DestroyWindow(visible[0].0).unwrap();
     }
-    assert_eq!(rect(visible[1].0).left, work.left);
+    assert_eq!(rect(visible[1].0).left, work.left - 10);
     drop::dismiss_all();
     assert!(drop::visible_for_test().is_empty());
     for (_, file) in visible {

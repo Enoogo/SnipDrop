@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 设置面板文案键（`settings.*`，130 条）。
+//! 设置面板文案键（`settings.*`）。
 
 keys!(
     SettingsKey,
@@ -14,7 +14,28 @@ keys!(
         DropEnabled,
         DropEdit,
         DropScale,
-        DropScaleHint,
+        DropKeep,
+        DropShadow,
+        DropRounded,
+        DropRadius,
+        DropOverlap,
+        DropRepulsion,
+        DropRepulsionHelp,
+        DropCorner,
+        DropOrder,
+        TopLeft,
+        TopRight,
+        BottomLeft,
+        BottomRight,
+        RowsFirst,
+        ColumnsFirst,
+        DropDwellRadius,
+        DropDwellTime,
+        KeyClearDrop,
+        DropDeleteFailed,
+        LogHelp,
+        DirHelp,
+        DropDwellHelp,
         DropSaveHint,
         DropMoveHint,
         DropDismissHint,
@@ -99,8 +120,6 @@ keys!(
         KeyPinBorder,
         KeyLongshot,
         KeyResetAll,
-        /// 快捷键页底部只读行标签「提示」。
-        KeyHintLabel,
         /// 捕获态提示「按下新键…」。
         KeyCapturing,
         /// 未绑定按键的显示名。

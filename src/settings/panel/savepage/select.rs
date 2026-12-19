@@ -10,7 +10,7 @@ use crate::i18n::{self, LangPref, SettingsKey as K};
 use crate::overlay::geometry::SelRect;
 use crate::overlay::shape::rounded_rect;
 use crate::render::text as dwrite;
-use crate::settings::{ExistingFile, SaveFormat};
+use crate::settings::{Corner, ExistingFile, SaveFormat};
 
 use super::super::Panel;
 use super::super::controls::{CONTENT_HEADER_H, Item, Layout, PAD, Row, RowId, W};
@@ -22,6 +22,10 @@ pub(super) fn select_options(id: RowId) -> Vec<&'static str> {
         RowId::QuickFormat => SaveFormat::ALL.iter().map(|f| f.title()).collect(),
         RowId::QuickOnExist => ExistingFile::ALL.iter().map(|e| e.title()).collect(),
         // 界面语言（I18N-1 / ADR 0047）：「跟随系统」随界面语言翻译，语言自称不翻译
+        RowId::DropCorner => [K::TopLeft, K::TopRight, K::BottomLeft, K::BottomRight]
+            .map(|k| k.text())
+            .to_vec(),
+        RowId::DropOrder => vec![K::RowsFirst.text(), K::ColumnsFirst.text()],
         RowId::Lang => LangPref::ALL.iter().map(|p| lang_label(*p)).collect(),
         _ => Vec::new(),
     }
@@ -46,6 +50,11 @@ pub(super) fn select_index(panel: &Panel, id: RowId) -> usize {
             .iter()
             .position(|e| *e == panel.config.quick_save.on_exist)
             .unwrap_or(0),
+        RowId::DropCorner => Corner::ALL
+            .iter()
+            .position(|c| *c == panel.config.drop.corner)
+            .unwrap_or_default(),
+        RowId::DropOrder => usize::from(panel.config.drop.vertical_first),
         RowId::Lang => LangPref::ALL
             .iter()
             .position(|p| *p == panel.config.language)
@@ -73,6 +82,11 @@ pub(super) fn apply_option(panel: &mut Panel, id: RowId, index: usize) {
         // 界面语言（I18N-1 / ADR 0047）：**立即生效**。查表是纯内存操作，没有
         // 「重载资源」这回事；面板下一帧重绘就换语言（`layout` 每帧重算，尺寸不变）。
         // 标题栏是 DWM 画的，必须单独重设（它不跟自绘内容走）。
+        RowId::DropCorner => match Corner::ALL.get(index) {
+            Some(c) => panel.config.drop.corner = *c,
+            None => return,
+        },
+        RowId::DropOrder if index < 2 => panel.config.drop.vertical_first = index == 1,
         RowId::Lang => match LangPref::ALL.get(index) {
             Some(p) => {
                 panel.config.language = *p;

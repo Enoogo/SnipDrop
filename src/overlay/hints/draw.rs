@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(r.y + r.h, vh - m, "应贴底：{r:?}");
     }
 
-    /// 四门语言 × 四档缩放：面板宽度不得吃掉大半屏（英文 / 日文的长句要在这里暴露）。
+    /// 两种语言 × 四档缩放：面板宽度不得吃掉大半屏（英文的长句要在这里暴露）。
     /// 说明文字变长在这里失败——去找更短的译法，而不是缩字号（ADR 0057 / ADR 0047 §5）。
     #[test]
     fn panel_fits_screen_in_every_language() {
@@ -200,7 +200,7 @@ mod tests {
                 let desc = FontSpec::new(ui.f(DESC_FONT_BASE));
                 let mut key_w = 0.0f32;
                 let mut desc_w = 0.0f32;
-                for k in ["Esc", "Shift+F1", "ホイール"] {
+                for k in ["Esc", "Shift+F1", "Wheel", "Shift"] {
                     key_w = key_w.max(dwrite::measure(k, &key).0);
                 }
                 for k in [
@@ -209,6 +209,8 @@ mod tests {
                     OverlayKey::HintWheelLevel,
                     OverlayKey::HintRecapture,
                     OverlayKey::HintExit,
+                    OverlayKey::PickerHintCopy,
+                    OverlayKey::PickerHintFormat,
                 ] {
                     desc_w = desc_w.max(dwrite::measure(i18n::text(lang, Key::Overlay(k)), &desc).0);
                 }

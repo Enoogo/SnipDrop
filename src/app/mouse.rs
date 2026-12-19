@@ -34,7 +34,7 @@ pub fn is_mouse_key(vk: u32) -> bool {
 /// 配置里是否有需要全局监听的鼠标热键（截图 / 贴图）。
 /// 贴图边框键在贴图窗口内处理，不依赖 Raw Input，不在此列。
 pub fn wanted(hk: &crate::settings::HotkeyConfig) -> bool {
-    is_mouse_key(hk.screenshot_key) || is_mouse_key(hk.pin_key)
+    is_mouse_key(hk.screenshot_key) || is_mouse_key(hk.pin_key) || is_mouse_key(hk.clear_drop_key)
 }
 
 /// 鼠标按下消息 → 虚拟键码（设置面板 / 覆盖层 / 贴图窗口共用）。
@@ -119,6 +119,10 @@ impl App {
     pub fn handle_mouse_hotkey(&self, vk: u32) {
         // 覆盖层运行期间不响应全局热键：Raw Input 照样投递到主窗口，
         // 不挡的话按鼠标截图键会再起一份覆盖层（每份 = 一份全屏位图）。
+        if self.config.hotkey.clear_drop_key == vk && is_mouse_key(vk) {
+            crate::pin::drop::clear();
+            return;
+        }
         if OVERLAY_RUNNING.load(Ordering::Acquire) {
             return;
         }

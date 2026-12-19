@@ -22,13 +22,7 @@ impl Config {
     pub fn load() -> Self {
         let text = std::fs::read_to_string(Self::config_path()).unwrap_or_default();
         let mut cfg = Self::parse_with_migrations(&text);
-        // 迁移：旧版共享 modifiers（同时作用于两键）→ 拆分到各键
-        let h = &mut cfg.hotkey;
-        if h.legacy_modifiers != 0 && h.screenshot_modifiers == 0 && h.pin_modifiers == 0 {
-            h.screenshot_modifiers = h.legacy_modifiers;
-            h.pin_modifiers = h.legacy_modifiers;
-        }
-        // 迁移：0.13 开发期的整条路径模板 → 目录 + 文件名（ADR 0041）
+        // 迁移：旧版快存模板拆为目录和文件名
         cfg.quick_save.migrate();
         // 迁移（EDT-19）：颜色组缩到 2 纯色 + 1 渐变，清掉指向旧色块的隐藏键
         cfg.toolbar.migrate_swatch_keys();
@@ -61,6 +55,18 @@ impl Config {
                 return d;
             }
         };
+        if let Some(table) = raw.get("hotkey") {
+            let h = &mut cfg.hotkey;
+            // 旧配置单独指定按键时保留旧的共享修饰键或裸键。
+            if table.get("screenshot_modifiers").is_none()
+                && (table.get("screenshot_key").is_some() || table.get("modifiers").is_some())
+            {
+                h.screenshot_modifiers = h.legacy_modifiers;
+            }
+            if table.get("pin_modifiers").is_none() {
+                h.pin_modifiers = h.legacy_modifiers;
+            }
+        }
         if !has_mode && let Some(legacy) = legacy {
             cfg.update_mode = crate::settings::UpdateMode::from_legacy(legacy);
             cfg.auto_check_update = legacy;

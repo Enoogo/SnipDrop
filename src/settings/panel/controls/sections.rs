@@ -43,7 +43,7 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
-            // 界面语言（I18N-1 / ADR 0047）：一行真下拉，选项 = 跟随系统 + 四门语言。
+            // 界面语言（I18N-1 / ADR 0047）：一行真下拉，选项 = 跟随系统 + 两种语言。
             push(RowId::Lang, RowKind::Select, K::GeneralLanguage.text(), &mut y, items);
             // 贴图位置与双击动作都是一行开关（ADR 0036）：行数不变，行高也没变，
             // 但面板少一行就少 46px——之前“原位置 / 屏幕中间”占两行单选。
@@ -124,22 +124,34 @@ pub(super) fn section_rows(
             }
         }
         Section::Drop => {
-            push(
-                RowId::DropEnabled,
-                RowKind::Toggle,
-                K::DropEnabled.text(),
-                &mut y,
-                items,
-            );
-            push(RowId::DropEdit, RowKind::Toggle, K::DropEdit.text(), &mut y, items);
-            let mut scale = mk_row(RowId::DropScale, RowKind::TextInput, K::DropScale.text(), y, s);
-            let control = &mut scale.control;
-            let width = (106.0 * s) as i32;
-            control.x += control.w - width;
-            control.w = width;
-            control.h = (super::INPUT_H as f32 * s) as i32;
-            control.y += (scale.rect.h - control.h) / 2;
-            items.push(Item::Row(scale));
+            for (id, kind, label) in [
+                (RowId::DropEnabled, RowKind::Toggle, K::DropEnabled),
+                (RowId::DropEdit, RowKind::Toggle, K::DropEdit),
+                (RowId::DropScale, RowKind::TextInput, K::DropScale),
+                (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
+                (RowId::DropShadow, RowKind::Toggle, K::DropShadow),
+                (RowId::DropRounded, RowKind::Toggle, K::DropRounded),
+                (RowId::DropRadius, RowKind::TextInput, K::DropRadius),
+                (RowId::DropOverlap, RowKind::Toggle, K::DropOverlap),
+                (RowId::DropRepulsion, RowKind::TextInput, K::DropRepulsion),
+                (RowId::DropCorner, RowKind::Select, K::DropCorner),
+                (RowId::DropOrder, RowKind::Select, K::DropOrder),
+                (RowId::DropDwellRadius, RowKind::TextInput, K::DropDwellRadius),
+                (RowId::DropDwellTime, RowKind::TextInput, K::DropDwellTime),
+            ] {
+                let h = (38.0 * s) as i32;
+                let mut row = super::mk_row_tall(id, kind, label.text(), y, s, h);
+                if kind == RowKind::TextInput {
+                    let c = &mut row.control;
+                    let width = (112.0 * s) as i32;
+                    c.x += c.w - width;
+                    c.w = width;
+                    c.h = (super::INPUT_H as f32 * s) as i32;
+                    c.y += (row.rect.h - c.h) / 2;
+                }
+                y += row.rect.h;
+                items.push(Item::Row(row));
+            }
         }
     }
 }
@@ -183,7 +195,7 @@ fn hotkey_rows(y0: i32, s: f32, group: KeyGroup, bar: &mut Option<SelRect>, item
         h: tab_h,
     });
     let rows: Vec<&KeyRowSpec> = rows_of(group).collect();
-    let cols = 2usize;
+    let cols = if rows.len() == 1 { 1 } else { 2usize };
     let cell_w = (w - pad + cellpad - cell_x0 - gap * (cols as i32 - 1)) / cols as i32;
     for (i, spec) in rows.iter().enumerate() {
         let col = (i % cols) as i32;
@@ -192,19 +204,9 @@ fn hotkey_rows(y0: i32, s: f32, group: KeyGroup, bar: &mut Option<SelRect>, item
         let y = y0 + tab_h + row * row_h;
         items.push(Item::Row(mk_key_cell(spec.id, spec.label.text(), x, y, cell_w, s)));
     }
-    // 底部两行**固定锚在内容区右下角**（ADR 0041）：三组行数不同（2/3/6 行），
-    // 跟着最后一行走的话切页签时按钮与提示会上下跳。贴底部预留 `PAD` 边距，
-    // 两行都右对齐（`mk_row` 的 control 靠右）。
-    // 高度上安全：工具组 6 行最后一行底在 348，而底块从 404 起，不重叠。
-    let footer_y = (H as f32 * s) as i32 - row_h * 2 - (PAD as f32 * s) as i32;
+    // 固定恢复按钮位置，切换分组时不跳动。
+    let footer_y = (H as f32 * s) as i32 - row_h - (PAD as f32 * s) as i32;
     items.push(Item::Row(mk_row(RowId::ResetKeys, RowKind::Button, "", footer_y, s)));
-    items.push(Item::Row(mk_row(
-        RowId::Widenote,
-        RowKind::Readonly,
-        K::KeyHintLabel.text(),
-        footer_y + row_h,
-        s,
-    )));
 }
 
 /// 「保存」页（OUT-2 / ADR 0041）：快速保存设置。
@@ -242,7 +244,7 @@ fn save_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
         items,
     );
     push(RowId::SaveOpenFolder, RowKind::Button, "", &mut y, items);
-    push(RowId::VarHelp, RowKind::Button, "", &mut y, items);
+    push(RowId::VarHelp, RowKind::Button, K::SaveVarHelp.text(), &mut y, items);
 }
 
 #[cfg(test)]
@@ -256,7 +258,7 @@ mod tests {
         FontSpec::from_parts(&Arc::from(lang.ui_family()), 16.0 * s, false, false)
     }
 
-    /// 工具栏页列数：中文 5 列（与引入 i18n 前一致），英文 / 日文自动降到 4 列。
+    /// 工具栏页列数：中文 5 列（与引入 i18n 前一致），英文自动降到 4 列。
     /// 这条是「加语言不改代码」的实测锚点 —— 掉到 3 列说明文案变长了，
     /// 去缩短标签，而不是继续降列数（3 列会把页高顶爆）。
     /// 整行标签的可用宽：内容区左到控件区（固定 260）左。
@@ -267,7 +269,7 @@ mod tests {
         (w - pad - (260.0 * s) as i32) as f32 - (nav_w + pad) as f32
     }
 
-    /// 四门语言 × 四档缩放：与右侧控件区并排显示的行标签都不得溢到控件区。
+    /// 两种语言 × 四档缩放：与右侧控件区并排显示的行标签都不得溢到控件区。
     /// 控件重叠是「量宽没跟语言走」最直接的后果，而它只能在真字体下量出来。
     #[test]
     fn row_labels_do_not_overlap_controls() {
@@ -302,7 +304,16 @@ mod tests {
             K::DropEnabled,
             K::DropEdit,
             K::DropScale,
-            K::KeyHintLabel,
+            K::DropKeep,
+            K::DropShadow,
+            K::DropRounded,
+            K::DropRadius,
+            K::DropOverlap,
+            K::DropRepulsion,
+            K::DropCorner,
+            K::DropOrder,
+            K::DropDwellRadius,
+            K::DropDwellTime,
         ];
         for lang in Lang::ALL {
             for s in [1.0f32, 1.25, 1.5, 2.0] {
