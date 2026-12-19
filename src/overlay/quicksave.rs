@@ -126,7 +126,7 @@ impl Overlay {
             let preview = if drop.enabled
                 && let Ok(path) = &result
             {
-                Thumbnail::new(cropped, path.clone(), drop.percent)
+                Thumbnail::new(cropped, path.clone(), drop)
             } else {
                 None
             };

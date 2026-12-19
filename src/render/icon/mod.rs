@@ -116,3 +116,39 @@ mod tests {
         }
     }
 }
+
+/// 用与设置窗口相同的 Material Symbol 生成多尺寸 Windows 图标。
+#[test]
+#[ignore = "builds the application icon in target"]
+fn manual_application_icon() {
+    let sizes = [16_u32, 20, 24, 32, 40, 48, 64, 128, 256];
+    let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut images = Vec::new();
+    for n in sizes {
+        let mut pix = Pixmap::new(n, n).unwrap();
+        let side = n as f32;
+        let bg = tiny_skia::PathBuilder::from_circle(side / 2., side / 2., side / 2.).unwrap();
+        pix.fill_path(
+            &bg,
+            &crate::overlay::shape::paint_of(crate::theme::LIGHT.accent),
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+        draw(
+            &mut pix,
+            Icon::Capture,
+            side * 0.515,
+            side * 0.515,
+            side * 0.90,
+            [255; 4],
+        );
+        let png = pix.encode_png().unwrap();
+        ico.extend([n as u8, n as u8, 0, 0, 1, 0, 32, 0]);
+        ico.extend((png.len() as u32).to_le_bytes());
+        ico.extend(((6 + 16 * sizes.len() + images.len()) as u32).to_le_bytes());
+        images.extend(png);
+    }
+    ico.extend(images);
+    std::fs::write("target/app.ico", ico).unwrap();
+}

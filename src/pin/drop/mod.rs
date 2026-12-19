@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Drop 预览及生命周期（OUT-5 / ADR 0063）。所有 HWND 与拖放都归托盘线程。
+mod close;
 mod drag;
 mod file;
 mod frame;
@@ -23,10 +24,13 @@ pub(crate) struct Thumbnail {
     path: PathBuf,
     identity: Option<file::Identity>,
     image: Arc<Pixmap>,
+    size: (i32, i32),
     manual: Option<RECT>,
     pushed: bool,
     placed: RECT,
     frame: Option<Frame>,
+    pressed: bool,
+    closing: Option<close::Closing>,
 }
 
 static PENDING: Mutex<Vec<Thumbnail>> = Mutex::new(Vec::new());
@@ -36,10 +40,11 @@ thread_local! {
 }
 
 impl Thumbnail {
-    pub(crate) fn new(image: Pixmap, path: PathBuf, percent: f32) -> Option<Self> {
+    pub(crate) fn new(image: Pixmap, path: PathBuf, cfg: DropConfig) -> Option<Self> {
         let identity = file::record(&path);
-        let (w, h) = layout::scaled(image.width(), image.height(), percent);
-        let scaled = if (w, h) == (image.width(), image.height()) {
+        let (w, h) = layout::scaled(image.width(), image.height(), cfg);
+        let scaled = if w >= image.width() && h >= image.height() {
+            // 放大留到排版后，避免为超出工作区的尺寸分配内存。
             image
         } else {
             super::scale::resample(&image, w, h)?
@@ -48,10 +53,13 @@ impl Thumbnail {
             path,
             identity,
             image: Arc::new(scaled),
+            size: (w as i32, h as i32),
             manual: None,
             pushed: false,
             placed: RECT::default(),
             frame: None,
+            pressed: false,
+            closing: None,
         })
     }
 
@@ -101,7 +109,7 @@ fn reflow_after(priority: Option<HWND>) {
         let sizes: Vec<_> = list
             .iter()
             .filter(|(_, p)| p.manual.is_none())
-            .map(|(_, p)| (p.image.width() as i32, p.image.height() as i32))
+            .map(|(_, p)| p.size)
             .collect();
         let mut auto = layout::arrange(work, &sizes, cfg).into_iter();
         let mut rects: Vec<_> = list
@@ -114,10 +122,7 @@ fn reflow_after(priority: Option<HWND>) {
                 rects = original;
                 if !repel::settle(list, &mut rects, priority, 0) {
                     // 完全没有空间时才整体缩排。
-                    let sizes: Vec<_> = list
-                        .iter()
-                        .map(|(_, p)| (p.image.width() as i32, p.image.height() as i32))
-                        .collect();
+                    let sizes: Vec<_> = list.iter().map(|(_, p)| p.size).collect();
                     rects = layout::arrange(work, &sizes, cfg);
                 }
             }
@@ -125,14 +130,15 @@ fn reflow_after(priority: Option<HWND>) {
         list.iter_mut()
             .zip(rects)
             .filter_map(|((hwnd, p), r)| {
-                if motion::active(*hwnd) {
+                if motion::active(*hwnd) || p.closing.is_some() {
                     return None;
                 }
                 p.pushed = false;
                 if p.manual.is_some() {
                     p.manual = Some(r);
                 }
-                let frame = Frame::new(r, cfg);
+                let mut frame = Frame::new(r, cfg);
+                frame.hover = p.frame.is_some_and(|f| f.hover);
                 let redraw = p.frame != Some(frame);
                 if !redraw && p.placed == r {
                     return None;
@@ -207,6 +213,7 @@ fn dismiss(target: Option<HWND>, keep: bool) {
         unsafe {
             let _ = DestroyWindow(hwnd);
         }
+        let keep = p.closing.map_or(keep, |c| c.keep);
         if !keep && !file::remove(&p.path, p.identity.as_ref()) {
             failed.push(p.path.display().to_string());
         }

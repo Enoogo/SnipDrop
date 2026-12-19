@@ -7,11 +7,8 @@
 mod draw;
 mod wnd;
 
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, SIZE, WPARAM};
-use windows::Win32::Graphics::Gdi::{
-    DEFAULT_GUI_FONT, DeleteDC, DeleteObject, GetDC, GetStockObject, GetTextExtentPoint32W, HBITMAP, HDC, ReleaseDC,
-    SelectObject,
-};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{DeleteDC, DeleteObject, HBITMAP, HDC};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -21,15 +18,15 @@ use crate::overlay::surface::create_dib_surface;
 
 pub(super) const WINDOW_CLASS: PCWSTR = w!("airsnip.popmenu");
 /// 单位（未缩放）行高。
-pub(super) const ITEM_H: i32 = 34;
+pub(super) const ITEM_H: i32 = 48;
 /// 文字左右内边距。
 pub(super) const PAD_X: i32 = 18;
 /// 分隔线占位高度。
 pub(super) const SEP_H: i32 = 9;
 /// 内容圆角。
-pub(super) const CORNER: f32 = 8.0;
+pub(super) const CORNER: f32 = 16.0;
 /// 菜单最小宽度。
-const MIN_W: i32 = 150;
+const MIN_W: i32 = 200;
 
 /// 菜单项。
 pub struct Item {
@@ -86,33 +83,15 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
     let sep_h = (SEP_H as f32 * scale) as i32;
     let pad_x = (PAD_X as f32 * scale) as i32;
 
-    // 测量文本宽度（默认 UI 字体）决定菜单宽
-    let hdc = unsafe { GetDC(Some(owner)) };
-    let max_w = {
-        let font = unsafe { GetStockObject(DEFAULT_GUI_FONT) };
-        unsafe {
-            let _ = SelectObject(hdc, font.into());
-        }
-        let mut mw = 0i32;
-        for it in &items {
-            if it.text.is_empty() {
-                continue;
-            }
-            let buf: Vec<u16> = it.text.encode_utf16().collect();
-            let mut sz = SIZE::default();
-            unsafe {
-                let _ = GetTextExtentPoint32W(hdc, &buf, &mut sz);
-            }
-            mw = mw.max(sz.cx);
-        }
-        mw
-    };
-    unsafe {
-        let _ = ReleaseDC(Some(owner), hdc);
-    }
-    let w = (max_w + pad_x * 2).max(MIN_W);
+    let spec = crate::render::text::FontSpec::new(16. * scale);
+    let max_w = items
+        .iter()
+        .map(|it| crate::render::text::measure(it.text, &spec).0.ceil() as i32)
+        .max()
+        .unwrap_or_default();
+    let w = (max_w + pad_x * 2 + (36. * scale) as i32).max((MIN_W as f32 * scale) as i32);
     let mut ys = Vec::with_capacity(items.len());
-    let mut y = 0i32;
+    let mut y = (8. * scale) as i32;
     for it in &items {
         if it.separator_before {
             y += sep_h;
@@ -120,7 +99,7 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
         ys.push(y);
         y += item_h;
     }
-    let h = y;
+    let h = y + (8. * scale) as i32;
 
     // 窗口位置：光标左上方（托盘菜单向上弹出），限定在屏幕内
     let mut pt = POINT::default();

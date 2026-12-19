@@ -4,8 +4,17 @@
 use crate::settings::{Corner, DropConfig};
 use windows::Win32::Foundation::RECT;
 
-pub(super) fn scaled(w: u32, h: u32, percent: f32) -> (u32, u32) {
-    let scale = |v: u32| ((v as f64 * percent as f64 / 100.).round() as u32).clamp(1, v);
+/// 两个阈值都比较原图的长边。放大只由独立开关触发。
+pub(super) fn scaled(w: u32, h: u32, cfg: DropConfig) -> (u32, u32) {
+    let edge = w.max(h);
+    let target = if cfg.enlarge && edge < u32::from(cfg.enlarge_edge) {
+        f64::from(cfg.enlarge_edge)
+    } else {
+        (f64::from(edge) * f64::from(cfg.percent) / 100.)
+            .max(f64::from(cfg.min_edge))
+            .min(f64::from(edge))
+    };
+    let scale = |v| ((f64::from(v) * target / f64::from(edge)).round() as u32).max(1);
     (scale(w), scale(h))
 }
 
@@ -79,9 +88,26 @@ mod tests {
     use super::*;
     #[test]
     fn proportional_thumbnails_keep_tiny_selections() {
-        assert_eq!(scaled(1920, 1080, 20.), (384, 216));
-        assert_eq!(scaled(21, 2, 25.), (5, 1));
-        assert_eq!(scaled(6, 12, 100.), (6, 12));
+        let mut cfg = DropConfig {
+            percent: 20.,
+            ..Default::default()
+        };
+        assert_eq!(scaled(1920, 1080, cfg), (384, 216));
+        assert_eq!(scaled(250, 500, cfg), (60, 120));
+        assert_eq!(scaled(120, 24, cfg), (120, 24));
+        assert_eq!(scaled(80, 40, cfg), (80, 40));
+        cfg.enlarge = true;
+        assert_eq!(scaled(40, 80, cfg), (80, 160));
+        assert_eq!(scaled(160, 80, cfg), (120, 60));
+        cfg.min_edge = 0;
+        cfg.enlarge = false;
+        cfg.percent = 25.;
+        assert_eq!(scaled(21, 2, cfg), (5, 1));
+        cfg.percent = 100.;
+        assert_eq!(scaled(6, 12, cfg), (6, 12));
+        cfg.enlarge = true;
+        cfg.enlarge_edge = u16::MAX;
+        assert_eq!(scaled(1, 1, cfg), (65535, 65535));
     }
     #[test]
     fn corners_and_direction_on_offset_monitor() {

@@ -76,7 +76,7 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         0x43 if ctrl_down() => overlay.on_copy(), // Ctrl+C
         // PIN-1：贴选区（键可配，默认未设置）；编辑模式下输出组不适用
         k if k == overlay.pin_key && !overlay.locked_selection => overlay.on_pin(),
-        // 长截图键（默认未设置，设置面板可改）：当前选区作为滚动视口（M4）
+        // 长截图键（默认 L，设置面板可改）：当前选区作为滚动视口（M4）
         k if k == overlay.longshot_key && !overlay.locked_selection => overlay.on_longshot(),
         // 快速选区键（ADR 0040，默认未设置）：仅在没有选区时生效，
         // 有效条件（选区 / 贴图编辑模式）在方法内部判

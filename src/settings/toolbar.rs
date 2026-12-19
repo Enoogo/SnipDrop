@@ -245,13 +245,6 @@ impl ToolbarConfig {
         !self.hidden.iter().any(|k| k == slot.key())
     }
 
-    /// 迁移（EDT-19）：颜色组从 5 格缩到 2 纯色 + 1 渐变，第 3 格语义变了（颜色3 → 渐变），
-    /// 旧隐藏键不能把新功能藏掉；第 4 / 5 格已不存在。
-    pub fn migrate_swatch_keys(&mut self) {
-        self.hidden
-            .retain(|k| !matches!(k.as_str(), "color.3" | "color.4" | "color.5"));
-    }
-
     /// 改单个元素显隐（幂等；重复键不会堆积）。
     pub fn set_visible(&mut self, slot: ToolbarSlot, on: bool) {
         let key = slot.key();

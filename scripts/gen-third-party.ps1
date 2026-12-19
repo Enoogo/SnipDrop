@@ -46,18 +46,17 @@ foreach ($lic in @(
 
 [void]$sb.AppendLine("## 图标与美术资源")
 [void]$sb.AppendLine()
-[void]$sb.AppendLine('界面图标位于 `assets/icons/ui/`，统一取自 **Material Symbols**（Apache-2.0）；应用图标与 README 头图由 AirSnip 项目绘制。两类资源均与 GPL-3.0-only 兼容。')
+[void]$sb.AppendLine('应用及界面图标使用 **Material Symbols**（Apache-2.0）。上游插图保留原许可。')
 [void]$sb.AppendLine()
 [void]$sb.AppendLine("### Material Symbols（Apache-2.0）")
 [void]$sb.AppendLine()
 [void]$sb.AppendLine("- 来源：https://github.com/google/material-design-icons（``symbols/web/*/materialsymbolsoutlined``）")
 [void]$sb.AppendLine("- 许可证：Apache-2.0，https://www.apache.org/licenses/LICENSE-2.0")
-$iconCount = @(Get-ChildItem (Join-Path $root "assets/icons/ui") -Recurse -Filter *.svg).Count
-[void]$sb.AppendLine('- 使用范围：`assets/icons/ui/` 下全部 ' + $iconCount + ' 个 SVG（`toolbar/*` / `status/*` / `panel/*`）。仅去掉 `width`/`height`、给 `<path>` 补 `fill="currentColor"`，图形未做其他修改。')
+[void]$sb.AppendLine('- 使用范围为 `assets/icons/ui/` 下的 SVG。移除宽高和固定颜色，在路径上设置 `fill="currentColor"`。应用及托盘图标 `assets/icons/app.ico` 使用 Google 的 `screenshot_region`，增加主题色圆底并栅格化为多个尺寸。')
 [void]$sb.AppendLine()
 [void]$sb.AppendLine("### 上游 AirSnip 项目美术资源")
 [void]$sb.AppendLine()
-[void]$sb.AppendLine("- 范围：应用图标 ``assets/icons/app.ico`` / ``logo.svg`` / ``logo-small.svg`` / ``logo-512.png``，以及 README 头图 ``assets/hero.webp``。")
+[void]$sb.AppendLine('- 范围为历史资源 `assets/icons/logo.svg`、`logo-small.svg`、`logo-512.png` 和 `assets/hero.webp`。')
 [void]$sb.AppendLine("- 许可：与项目本体一致，GPL-3.0-only。")
 [void]$sb.AppendLine()
 

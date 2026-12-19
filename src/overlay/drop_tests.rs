@@ -132,3 +132,69 @@ fn drop_capture_and_edited_save() {
         DestroyWindow(hwnd).unwrap();
     }
 }
+
+#[test]
+#[ignore = "renders an editor example from the manual"]
+fn manual_editor_preview() {
+    use crate::editor::Tool;
+    use tiny_skia::{Color, Pixmap, Transform};
+    let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
+    let hwnd = Overlay::create_window(instance).unwrap();
+    let cfg = Config {
+        window_snap: false,
+        color_picker: false,
+        ui_scale: crate::settings::UiScale::P100,
+        theme: crate::settings::ThemeSetting::Light,
+        ..Default::default()
+    };
+    let source = Pixmap::load_png("Pictures/drop.png").unwrap();
+    let mut canvas = Pixmap::new(1080, 650).unwrap();
+    canvas.fill(Color::from_rgba8(201, 192, 218, 255));
+    canvas.draw_pixmap(
+        100,
+        32,
+        source.as_ref(),
+        &Default::default(),
+        Transform::identity(),
+        None,
+    );
+    let capture = crate::capture::CapturedScreen {
+        width: 1080,
+        height: 650,
+        origin_x: 0,
+        origin_y: 0,
+        rgba: canvas.take(),
+    };
+    let mut o = Overlay::new(capture, crate::app::capture_options(&cfg)).unwrap();
+    o.hwnd = hwnd;
+    o.on_lbutton_down(291, 92);
+    o.on_mouse_move(964, 321);
+    o.on_lbutton_up();
+    for (tool, x, y, a, b) in [(Tool::Rect, 844, 210, 961, 253), (Tool::Arrow, 775, 284, 843, 247)] {
+        o.apply_action(toolbar::Action::Tool(tool));
+        o.on_lbutton_down(x, y);
+        o.on_mouse_move(a, b);
+        o.on_lbutton_up();
+    }
+    o.draw_region(super::geometry::SelRect {
+        x: 0,
+        y: 0,
+        w: 1080,
+        h: 650,
+    });
+    super::surface::crop_pixmap(
+        &o.display,
+        super::geometry::SelRect {
+            x: 0,
+            y: 32,
+            w: 1080,
+            h: 390,
+        },
+    )
+    .unwrap()
+    .save_png("target/editor.png")
+    .unwrap();
+    unsafe {
+        DestroyWindow(hwnd).unwrap();
+    }
+}

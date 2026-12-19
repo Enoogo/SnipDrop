@@ -26,7 +26,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
     let ui = bar.ui;
     let gap = bar.gap;
     let first_h = bar.first.h;
-    rounded_rect(pixmap, bar.rect, ui.f(7.0), p.bg, Some(p.border));
+    rounded_rect(pixmap, bar.rect, ui.f(16.0), p.container, Some(p.divider));
 
     // 组分隔线（EDT-16）：位置由布局按**可见元素**算出（整组隐藏时该线也不画），
     // 不再用写死的动作锚点查位置——那种写法在用户隐藏元素后要么锚点消失、要么位置错位。
@@ -57,7 +57,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
     for (r, action) in &bar.hits {
         // 悬停底色（EDT-10）：气泡出现前先给反馈；激活态自己画 accent_soft，会盖住这层
         if state.hover == Some(*action) {
-            rounded_rect(pixmap, *r, ui.f(5.0), p.row_hover, None);
+            rounded_rect(pixmap, *r, ui.f(16.0), p.row_hover, None);
         }
         match *action {
             Action::Tool(tool) => {
@@ -65,7 +65,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
                 // 徽标形态下拉展开时格子保持高亮，让用户看出下拉是从这里开的（EDT-20）
                 let open = tool == Tool::Number && state.badge_open;
                 if active || open {
-                    rounded_rect(pixmap, *r, 5.0, p.accent_soft, None);
+                    rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
                 // EDT-20：序号格子不画固定图标，改画**当前形态**的徽标缩略图 +
                 // 右下角下拉三角（与线型格子同一套「格子里能直接看出当前值」的思路）
@@ -100,7 +100,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
             Action::Move => {
                 let active = state.tool.is_none();
                 if active {
-                    rounded_rect(pixmap, *r, 5.0, p.accent_soft, None);
+                    rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
                 draw_icon(pixmap, Icon::Move, *r, if active { p.icon } else { p.icon_dim });
             }
@@ -135,13 +135,13 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
                 if i == state.color {
                     draw_glow(pixmap, swatch, ui.f(4.0), color, ui);
                 }
-                rounded_rect(pixmap, swatch, ui.f(4.0), color, Some(p.swatch_border));
+                rounded_rect(pixmap, swatch, ui.f(14.0), color, Some(p.swatch_border));
             }
             // 填充开关：仅当前工具或选中对象是矩形 / 椭圆时可用，否则置灰禁用
             Action::ToggleFill => {
                 let enabled = state.fill_enabled;
                 if enabled && state.filled {
-                    rounded_rect(pixmap, *r, ui.f(5.0), p.accent_soft, None);
+                    rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
                 draw_icon(pixmap, Icon::Fill, *r, toggle_color(enabled, state.filled, p));
             }
@@ -150,7 +150,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
                 let enabled = state.line_enabled;
                 let on = !state.line_style.is_solid();
                 if enabled && on {
-                    rounded_rect(pixmap, *r, ui.f(5.0), p.accent_soft, None);
+                    rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
                 let color = toggle_color(enabled, on, p);
                 // 样本让出右侧的箭头区（挤在一起会把线尾读成一个小点）
@@ -176,7 +176,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
             // EDT-4：字体族按钮（展开/收起字体列表），名字过长截断加省略号
             Action::FontPick => {
                 if state.font_open {
-                    rounded_rect(pixmap, *r, ui.f(5.0), p.accent_soft, None);
+                    rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
                 let spec = FontSpec::new(ui.f(LABEL_SIZE_BASE));
                 let color = if state.font_open { p.accent } else { p.text };
@@ -282,7 +282,7 @@ fn toggle_color(enabled: bool, on: bool, p: &Palette) -> [u8; 4] {
 /// B / I 开关按钮：开启时强调底色 + 强调色图标。
 fn toggle_icon(pixmap: &mut Pixmap, icon: Icon, r: SelRect, on: bool, p: &Palette, ui: Ui) {
     if on {
-        rounded_rect(pixmap, r, ui.f(5.0), p.accent_soft, None);
+        rounded_rect(pixmap, r, ui.f(16.0), p.accent_soft, None);
     }
     draw_icon(pixmap, icon, r, if on { p.accent } else { p.icon });
 }

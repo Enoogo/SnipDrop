@@ -124,12 +124,21 @@ pub(super) fn section_rows(
             }
         }
         Section::Drop => {
-            for (id, kind, label) in [
+            let pad = (PAD as f32 * s) as i32;
+            let x = (NAV_W as f32 * s) as i32 + pad;
+            let width = (W as f32 * s) as i32 - pad - x;
+            let gap = (32. * s) as i32;
+            let cell = (width - gap) / 2;
+            for (i, (id, kind, label)) in [
                 (RowId::DropEnabled, RowKind::Toggle, K::DropEnabled),
                 (RowId::DropEdit, RowKind::Toggle, K::DropEdit),
-                (RowId::DropScale, RowKind::TextInput, K::DropScale),
                 (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
+                (RowId::DropScale, RowKind::TextInput, K::DropScale),
+                (RowId::DropMinEdge, RowKind::TextInput, K::DropMinEdge),
+                (RowId::DropEnlarge, RowKind::Toggle, K::DropEnlarge),
+                (RowId::DropEnlargeEdge, RowKind::TextInput, K::DropEnlargeEdge),
                 (RowId::DropShadow, RowKind::Toggle, K::DropShadow),
+                (RowId::DropAnimate, RowKind::Toggle, K::DropAnimate),
                 (RowId::DropRounded, RowKind::Toggle, K::DropRounded),
                 (RowId::DropRadius, RowKind::TextInput, K::DropRadius),
                 (RowId::DropOverlap, RowKind::Toggle, K::DropOverlap),
@@ -138,18 +147,35 @@ pub(super) fn section_rows(
                 (RowId::DropOrder, RowKind::Select, K::DropOrder),
                 (RowId::DropDwellRadius, RowKind::TextInput, K::DropDwellRadius),
                 (RowId::DropDwellTime, RowKind::TextInput, K::DropDwellTime),
-            ] {
-                let h = (38.0 * s) as i32;
-                let mut row = super::mk_row_tall(id, kind, label.text(), y, s, h);
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let h = (54. * s) as i32;
+                let left = x + if i > 0 && i % 2 == 0 { cell + gap } else { 0 };
+                let top = y0 + i.div_ceil(2) as i32 * h;
+                let mut row = super::mk_row_tall(id, kind, label.text(), top, s, h);
+                let w = if i == 0 { width } else { cell };
+                row.rect = SelRect { x: left, y: top, w, h };
+                row.label_pad = 0;
+                let inset = (8. * s) as i32;
+                row.hover = SelRect {
+                    x: left - inset,
+                    y: top,
+                    w: w + 2 * inset,
+                    h,
+                };
+                let c = &mut row.control;
+                c.w = (match kind {
+                    RowKind::TextInput => 104.,
+                    RowKind::Select => 162.,
+                    _ => super::TOGGLE_W as f32,
+                } * s) as i32;
+                c.x = left + w - c.w;
                 if kind == RowKind::TextInput {
-                    let c = &mut row.control;
-                    let width = (112.0 * s) as i32;
-                    c.x += c.w - width;
-                    c.w = width;
                     c.h = (super::INPUT_H as f32 * s) as i32;
-                    c.y += (row.rect.h - c.h) / 2;
+                    c.y += (h - c.h) / 2;
                 }
-                y += row.rect.h;
                 items.push(Item::Row(row));
             }
         }
@@ -303,6 +329,10 @@ mod tests {
             K::Scale200,
             K::DropEnabled,
             K::DropEdit,
+            K::DropMinEdge,
+            K::DropEnlarge,
+            K::DropEnlargeEdge,
+            K::DropAnimate,
             K::DropScale,
             K::DropKeep,
             K::DropShadow,

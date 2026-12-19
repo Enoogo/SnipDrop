@@ -99,6 +99,7 @@ if (-not (Test-Path $exe)) { throw "找不到 $exe" }
 
 # 体积红线（PRD：≤5 MB）
 $sizeMb = (Get-Item $exe).Length / 1MB
+if ((Get-Item $exe).Length -gt 10000000) { throw "单文件超过 10 MB，暂停打包并检查界面资源。" }
 $verdict = if ($sizeMb -le 5) { "达标" } else { "超标" }
 Write-Host ("release 体积：{0:N2} MB（红线 ≤5 MB，{1}）" -f $sizeMb, $verdict)
 
@@ -123,7 +124,7 @@ New-Item -ItemType Directory -Path $dist -Force | Out-Null
 $standalone = Join-Path $dist "SnipDrop.exe"
 Copy-Item -LiteralPath $exe -Destination $standalone -Force
 $zip = Join-Path $dist "$name.zip"
-$files = @($standalone, "LICENSE", "THIRD-PARTY.md", "README.md", "README.en.md")
+$files = @($standalone, "LICENSE", "THIRD-PARTY.md", "README.md", "README.en.md", "Pictures")
 Compress-Archive -LiteralPath $files -DestinationPath $zip -CompressionLevel Optimal -Force
 $hashes = foreach ($path in @($standalone, $zip)) {
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()

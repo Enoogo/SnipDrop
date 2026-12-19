@@ -2,31 +2,58 @@
 //! 设置面板自绘（M3）：tiny-skia 绘制控件，文字经 DirectWrite 栅格化（PRD §6.4）。
 //! 布局：左侧分类导航 + 右侧内容区。
 
-use tiny_skia::{Pixmap, Rect, Transform};
+use crate::render::icon::{self, Icon};
+use tiny_skia::{Pixmap, Transform};
 
 use crate::editor::Point;
 use crate::i18n::SettingsKey as K;
 use crate::overlay::geometry::SelRect;
-use crate::overlay::shape::{paint_of, rounded_rect};
+use crate::overlay::shape::rounded_rect;
 use crate::render::text as dwrite;
 
 use super::Panel;
-use super::controls::{Item, Layout, NAV_W, RowId, RowKind, Section};
+use super::controls::{Item, Layout, RowId, RowKind, Section};
 
 /// 绘制整个面板：背景 → 页签容器 → 导航栏 → 节标题 → 内容行。
 pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
     let p = panel.palette;
-    pixmap.fill(tiny_skia::Color::from_rgba8(p.bg[0], p.bg[1], p.bg[2], 255));
-    // 快捷键页子页签的容器（ADR 0041）：**必须先于** `Tab` 项画，否则这层不透明的
-    // 底会把页签文字盖掉（曾经就错在这里：标签看不见）。
+    let s = panel.scale;
+    let nav = panel.nav_w();
+    let margin = (8. * s) as i32;
+    pixmap.fill(tiny_skia::Color::from_rgba8(
+        p.container[0],
+        p.container[1],
+        p.container[2],
+        255,
+    ));
+    let body = SelRect {
+        x: nav,
+        y: margin,
+        w: panel.content_w() - nav - margin,
+        h: layout.height - 2 * margin,
+    };
+    rounded_rect(pixmap, body, 24. * s, p.bg, None);
+    icon::draw(pixmap, Icon::Capture, 36. * s, 34. * s, 32. * s, p.accent);
+    draw_text(pixmap, 58. * s, 21. * s, "SnipDrop", 21. * s, p.text);
     if let Some(bar) = layout.tab_bar {
-        rounded_rect(
-            pixmap,
-            bar,
-            (8.0 * panel.scale) as f32,
-            [p.bg[0], p.bg[1], p.bg[2], 255],
-            Some(p.border),
-        );
+        rounded_rect(pixmap, bar, 22. * s, p.container, None);
+    }
+    if panel.section == Section::Drop {
+        let x = nav + (16. * s) as i32;
+        let top = (super::controls::CONTENT_HEADER_H as f32 * s) as i32;
+        let h = (54. * s) as i32;
+        let w = panel.content_w() - x - (16. * s) as i32;
+        rounded_rect(pixmap, SelRect { x, y: top, w, h }, 16. * s, p.container, None);
+        for row in [2, 4, 6, 8] {
+            if let Some(line) = tiny_skia::Rect::from_xywh(x as f32, (top + row * h) as f32, w as f32, s.max(1.)) {
+                pixmap.fill_rect(
+                    line,
+                    &crate::overlay::shape::paint_of(p.divider),
+                    Transform::identity(),
+                    None,
+                );
+            }
+        }
     }
     let mut nav_idx = 0usize;
     let mut row_idx = 0usize;
@@ -48,64 +75,41 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
     super::info::draw(pixmap, panel, layout);
     super::savepage::draw_help(pixmap, panel);
     super::savepage::draw_list(pixmap, panel, layout);
-    // 导航与内容分隔线
-    let h = layout.height;
-    let nav_w = (NAV_W as f32 * panel.scale) as f32;
-    if let Some(rect) = Rect::from_xywh(nav_w - 1.0, 0.0, 1.0, h as f32) {
-        pixmap.fill_rect(rect, &paint_of(p.divider), Transform::identity(), None);
-    }
-    // 「我要反馈」轻通知（SYS-8）：画在最上层
 }
 
-/// 左侧导航项：选中项左侧竖条 + 强调底色。
 fn draw_nav_item(pixmap: &mut Pixmap, panel: &Panel, sec: Section, idx: usize) {
     let p = panel.palette;
     let s = panel.scale;
     let h = (super::controls::NAV_H as f32 * s) as i32;
+    let cy = (idx as i32 + 1) * h + h / 2;
+    let x = (12. * s) as i32;
     let rect = SelRect {
-        x: 0,
-        y: idx as i32 * h,
-        w: (super::controls::NAV_W as f32 * s) as i32,
-        h,
+        x,
+        y: cy - (26. * s) as i32,
+        w: panel.nav_w() - 2 * x,
+        h: (52. * s) as i32,
     };
     let selected = panel.section == sec;
-    let hovered = panel.nav_hover == Some(sec);
-    if selected {
-        pixmap.fill_rect(
-            Rect::from_ltrb(
-                rect.x as f32,
-                rect.y as f32,
-                (rect.x + rect.w) as f32,
-                (rect.y + rect.h) as f32,
-            )
-            .unwrap(),
-            &paint_of(p.accent_soft),
-            Transform::identity(),
-            None,
-        );
-        // 左侧选中竖条
-        if let Some(bar) = Rect::from_xywh(0.0, rect.y as f32, 3.0, rect.h as f32) {
-            pixmap.fill_rect(bar, &paint_of(p.accent), Transform::identity(), None);
-        }
-    } else if hovered {
-        pixmap.fill_rect(
-            Rect::from_ltrb(
-                rect.x as f32,
-                rect.y as f32,
-                (rect.x + rect.w) as f32,
-                (rect.y + rect.h) as f32,
-            )
-            .unwrap(),
-            &paint_of(p.row_hover),
-            Transform::identity(),
+    if selected || panel.nav_hover == Some(sec) {
+        rounded_rect(
+            pixmap,
+            rect,
+            26. * s,
+            if selected { p.accent_soft } else { p.row_hover },
             None,
         );
     }
-    let size = 16.0 * s;
-    let color = if selected { p.accent } else { p.text };
-    let x = super::controls::PAD as f32 * 0.7 * s;
-    let y = rect.y as f32 + (rect.h as f32 - size * 1.2) / 2.0;
-    draw_text(pixmap, x, y, sec.title(), size, color);
+    let color = if selected { p.accent } else { p.text_dim };
+    let glyph = match sec {
+        Section::General => Icon::General,
+        Section::Toolbar => Icon::Toolbar,
+        Section::Hotkeys => Icon::Keys,
+        Section::Appearance => Icon::Theme,
+        Section::Save => Icon::Storage,
+        Section::Drop => Icon::Drop,
+    };
+    icon::draw(pixmap, glyph, 36. * s, cy as f32, 26. * s, color);
+    draw_text(pixmap, 58. * s, cy as f32 - 9.6 * s, sec.title(), 16. * s, color);
 }
 
 /// 快捷键页的子页签（ADR 0041）：分段控件——未选中透明（只靠外框让人知道这排可点），
@@ -123,9 +127,9 @@ fn draw_tab(pixmap: &mut Pixmap, panel: &Panel, tab: &super::controls::Tab) {
         h: tab.rect.h - inset * 2,
     };
     if selected {
-        rounded_rect(pixmap, pill, (6.0 * s) as f32, p.accent_soft, Some(p.accent));
+        rounded_rect(pixmap, pill, 20. * s, p.accent_soft, None);
     } else if hovered {
-        rounded_rect(pixmap, pill, (6.0 * s) as f32, p.row_hover, None);
+        rounded_rect(pixmap, pill, 20. * s, p.row_hover, None);
     }
     let size = 15.0 * s;
     let title = tab.group.title();
@@ -146,9 +150,9 @@ fn draw_tab(pixmap: &mut Pixmap, panel: &Panel, tab: &super::controls::Tab) {
 fn draw_content_header(pixmap: &mut Pixmap, panel: &Panel) {
     let p = panel.palette;
     let s = panel.scale;
-    let size = 20.0 * s;
+    let size = 24.0 * s;
     let x = (super::controls::NAV_W as f32 + super::controls::PAD as f32) * s;
-    draw_text(pixmap, x, (12.0 * s).max(4.0), panel.section.title(), size, p.text);
+    draw_text(pixmap, x, 19. * s, panel.section.title(), size, p.text);
 }
 
 /// 绘制一行：悬停底色 + 标签 + 右侧控件。
@@ -159,7 +163,7 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     // 悬停底色：圆角矩形，比内容外扩 `HOVER_PAD`，四周留出余量（不再紧贴控件）。
     // 按钮行不高亮整行（否则是一条长条），改由按钮自身高亮（见 `link::draw_button`）；
     // 「关于」行亦然——整行只有一个「我要反馈」按钮可点。
-    if hovered && !matches!(row.kind, RowKind::Button) {
+    if hovered && !matches!(row.kind, RowKind::Button) && !super::drop_page::disabled(panel, row.id) {
         rounded_rect(pixmap, row.hover, (6.0 * s) as f32, p.row_hover, None);
     }
     let size = 16.0 * s;

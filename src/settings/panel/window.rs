@@ -173,6 +173,16 @@ impl Panel {
     /// 非客户区用 GetWindowRect/GetClientRect 实测差值补齐，窗口中心保持不动；
     /// 界面缩放变大后可能超出屏幕，夹回工作区内。
     pub(super) fn fit_window(&mut self, hwnd: HWND) {
+        // 只限制设置窗口的倍率，避免小屏幕上最后几项移到任务栏外。
+        let mut bounds = RECT::default();
+        let mut client = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut bounds).is_ok() && GetClientRect(hwnd, &mut client).is_ok() } {
+            let work = crate::app::work_area_at((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+            let avail_w = work.right - work.left - (bounds.right - bounds.left - client.right);
+            let avail_h = work.bottom - work.top - (bounds.bottom - bounds.top - client.bottom);
+            let limit = (avail_w as f32 / W as f32).min(avail_h as f32 / controls::H as f32);
+            self.scale = Ui::resolve(self.config.ui_scale).scale().min(limit.max(0.5));
+        }
         let w = self.content_w();
         let ch = self.layout().height;
         unsafe {

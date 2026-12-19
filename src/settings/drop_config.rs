@@ -24,6 +24,11 @@ pub struct DropConfig {
     pub edit: bool,
     #[serde(deserialize_with = "deserialize_scale")]
     pub percent: f32,
+    pub min_edge: u16,
+    pub enlarge: bool,
+    #[serde(deserialize_with = "positive")]
+    pub enlarge_edge: u16,
+    pub animate_close: bool,
     pub keep_files: bool,
     pub shadow: bool,
     pub rounded: bool,
@@ -44,6 +49,10 @@ impl Default for DropConfig {
             enabled: false,
             edit: false,
             percent: 30.0,
+            min_edge: 120,
+            enlarge: false,
+            enlarge_edge: 160,
+            animate_close: true,
             keep_files: false,
             shadow: true,
             rounded: true,
@@ -52,8 +61,8 @@ impl Default for DropConfig {
             repulsion: 8,
             corner: Corner::TopLeft,
             vertical_first: false,
-            dwell_radius: 12,
-            dwell_ms: 500,
+            dwell_radius: 3,
+            dwell_ms: 300,
         }
     }
 }
@@ -95,7 +104,13 @@ mod tests {
         assert!(!config.drop.instant() && !config.drop.edit);
         assert_eq!(config.drop.percent, 30.);
         assert!(!config.drop.keep_files && config.drop.shadow && config.drop.rounded);
-        assert_eq!((config.drop.dwell_radius, config.drop.dwell_ms), (12, 500));
+        assert_eq!((config.drop.dwell_radius, config.drop.dwell_ms), (3, 300));
+        assert!(config.drop.animate_close && !config.drop.enlarge);
+        assert_eq!((config.drop.min_edge, config.drop.enlarge_edge), (120, 160));
+        config.drop.min_edge = 210;
+        config.drop.enlarge = true;
+        config.drop.enlarge_edge = 300;
+        config.drop.animate_close = false;
         config.drop.enabled = true;
         config.drop.keep_files = true;
         assert!(!config.drop.allow_overlap);
@@ -114,9 +129,9 @@ mod tests {
         config.drop.percent = 37.5;
         assert!(!config.drop.instant());
         let text = toml::to_string(&config).unwrap();
-        assert_eq!(Config::parse_with_migrations(&text).drop, config.drop);
+        assert_eq!(toml::from_str::<Config>(&text).unwrap().drop, config.drop);
         for bad in ["0", "-5", "101", "'bad'", "nan"] {
-            let cfg = Config::parse_with_migrations(&format!("[drop]\nenabled = true\npercent = {bad}"));
+            let cfg = toml::from_str::<Config>(&format!("[drop]\nenabled = true\npercent = {bad}")).unwrap();
             assert!(cfg.drop.enabled);
             assert_eq!(cfg.drop.percent, 30.);
         }

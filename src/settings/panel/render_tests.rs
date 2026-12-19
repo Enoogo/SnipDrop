@@ -327,6 +327,10 @@ fn drop_fields_edit_independently() {
         DropOrder,
         DropOverlap,
         DropRepulsion,
+        DropMinEdge,
+        DropEnlarge,
+        DropEnlargeEdge,
+        DropAnimate,
     ]
     .map(row);
     let click = |p: &mut Panel, i: usize| p.on_click(rows[i].x + 3, rows[i].y + 3);
@@ -354,7 +358,18 @@ fn drop_fields_edit_independently() {
         let list = super::savepage::list_rect(&p, &p.layout(), id).unwrap();
         p.on_click(list.x + 9, list.y + 12 + n * 30);
     }
+    click(&mut p, 13);
+    assert!(p.editing.is_none());
+    click(&mut p, 12);
+    for (i, v) in [(11, "80"), (13, "180"), (13, "0")] {
+        click(&mut p, i);
+        p.editing.as_mut().unwrap().insert_str(v);
+        super::textbox::commit(&mut p);
+    }
+    click(&mut p, 14);
     let d = p.config.drop;
+    assert!(d.enlarge && !d.animate_close);
+    assert_eq!((d.min_edge, d.enlarge_edge), (80, 180));
     assert_eq!((d.radius, d.dwell_radius, d.dwell_ms), (15, 24, 750));
     assert_eq!(d.percent, 30.);
     assert_eq!(d.repulsion, 17);
@@ -374,6 +389,16 @@ fn localized_panel_previews() {
                 let mut p = panel_for_test(section, crate::theme::Theme::Light, group);
                 p.config.drop.enabled = true;
                 p.config.drop.rounded = true;
+                p.config.quick_save.dir = Some(r"D:\SnipDrop\Temp".into());
+                if section == Section::Appearance {
+                    p.palette = &crate::theme::DARK;
+                    p.config.theme = crate::settings::ThemeSetting::Dark;
+                }
+                if section == Section::Drop {
+                    let (pm, _) = paint(&p);
+                    pm.save_png(format!("target/drop-{lang:?}-default.png")).unwrap();
+                    p.config.drop.enlarge = true;
+                }
                 let (pm, _) = paint(&p);
                 pm.save_png(format!("target/panel-{lang:?}-{section:?}-{group:?}.png"))
                     .unwrap();

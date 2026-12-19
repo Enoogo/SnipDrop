@@ -21,7 +21,7 @@ impl Panel {
         // 通知覆盖区域不报行悬停：否则通知下面的行会跟着亮（SYS-8）
         if x < self.nav_w() {
             let nh = (NAV_H as f32 * self.scale) as i32;
-            return (Section::ALL.get((y / nh.max(1)) as usize).copied(), None);
+            return (Section::ALL.get((y.div_euclid(nh.max(1)) - 1) as usize).copied(), None);
         }
         (None, self.hit_line(x, y).map(|(i, _, _)| i))
     }
@@ -91,7 +91,7 @@ impl Panel {
         // 左侧导航：切换分类
         if x < self.nav_w() {
             let nh = (NAV_H as f32 * self.scale) as i32;
-            if let Some(sec) = Section::ALL.get((y / nh.max(1)) as usize).copied() {
+            if let Some(sec) = Section::ALL.get((y.div_euclid(nh.max(1)) - 1) as usize).copied() {
                 self.section = sec;
                 self.capturing = None;
                 self.hover = None;

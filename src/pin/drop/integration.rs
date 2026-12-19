@@ -12,6 +12,8 @@ fn drop_overlap_reflow_and_cleanup() {
     std::fs::create_dir(&dir).unwrap();
     let mut cfg = DropConfig {
         enabled: true,
+        min_edge: 0,
+        animate_close: false,
         shadow: false,
         rounded: false,
         allow_overlap: true,
@@ -22,7 +24,7 @@ fn drop_overlap_reflow_and_cleanup() {
         let mut img = Pixmap::new(200, 100).unwrap();
         img.fill(tiny_skia::Color::from_rgba8(255, 128, 20, 255));
         img.save_png(&path).unwrap();
-        Thumbnail::new(img, path.clone(), 30.).unwrap().enqueue();
+        Thumbnail::new(img, path.clone(), cfg).unwrap().enqueue();
         receive(instance, cfg);
         let hwnd = visible_for_test().last().unwrap().0;
         (hwnd, path)
@@ -101,6 +103,56 @@ fn drop_overlap_reflow_and_cleanup() {
     assert!(visible_for_test().is_empty());
     for file in [file4, file5] {
         std::fs::remove_file(file).unwrap();
+    }
+    // 真实分层窗口验证：悬停后按下再松开，与右键走同一项文件策略。
+    for (i, button, keep, animated) in [(6, true, false, false), (7, true, true, true), (8, false, false, true)] {
+        cfg.animate_close = animated;
+        cfg.keep_files = keep;
+        cfg.min_edge = 120;
+        cfg.enlarge = true;
+        cfg.enlarge_edge = 240;
+        cfg.shadow = true;
+        let (hwnd, path) = add(i, cfg);
+        let r = rect(hwnd);
+        assert_eq!((r.right - r.left, r.bottom - r.top), (260, 140));
+        let send = |msg| unsafe { SendMessageW(hwnd, msg, Some(WPARAM(0)), Some(LPARAM(26 | (26 << 16)))) };
+        send(WM_MOUSEMOVE);
+        WINDOWS.with_borrow(|list| assert!(list[0].1.frame.unwrap().hit(26, 26)));
+        send(0x02a3);
+        WINDOWS.with_borrow(|list| assert!(!list[0].1.frame.unwrap().hover));
+        if button {
+            send(WM_MOUSEMOVE);
+            send(WM_LBUTTONDOWN);
+            assert!(path.exists());
+            send(WM_LBUTTONUP);
+        } else {
+            send(WM_RBUTTONUP);
+        }
+        if animated {
+            assert!(close::closing(hwnd));
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+            let mut shrunk = false;
+            while close::closing(hwnd) {
+                assert!(std::time::Instant::now() < deadline, "close timer did not finish");
+                let mut msg = MSG::default();
+                unsafe {
+                    if PeekMessageW(&mut msg, Some(hwnd), WM_TIMER, WM_TIMER, PM_REMOVE).as_bool() {
+                        DispatchMessageW(&msg);
+                        if IsWindow(Some(hwnd)).as_bool() {
+                            let mid = rect(hwnd);
+                            shrunk |= mid.right - mid.left < 260 && mid.left > r.left;
+                        }
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            assert!(shrunk);
+        }
+        assert!(visible_for_test().is_empty());
+        assert_eq!(path.exists(), keep);
+        if keep {
+            std::fs::remove_file(path).unwrap();
+        }
     }
     std::fs::remove_dir(dir).unwrap();
 }

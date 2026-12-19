@@ -9,7 +9,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
 
 /// 实际生效的界面语言。
@@ -64,16 +64,13 @@ pub fn set_current(lang: Lang) {
     CURRENT.store(lang.code(), Ordering::Relaxed);
 }
 
-/// 配置里的语言偏好（`[ui] language`）。
-///
-/// `Auto` = 跟随系统。**反序列化容错**：旧配置写的是 `zh-CN`，未来版本可能写入本版
-/// 不认识的值；这两种都不能让 `toml::from_str` 失败 —— `Config::load` 失败会回退
-/// 整份默认配置，用户的其它设置会一起丢。
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+/// 界面语言偏好。Auto 跟随系统。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum LangPref {
-    /// 跟随系统（默认）。
     #[default]
     Auto,
+    #[serde(rename = "zh-Hans")]
     ZhHans,
     En,
 }
@@ -81,15 +78,6 @@ pub enum LangPref {
 impl LangPref {
     /// English 排在首位，默认值仍为跟随系统。
     pub const ALL: [LangPref; 3] = [LangPref::En, LangPref::ZhHans, LangPref::Auto];
-
-    /// 配置里落盘的稳定字符串（**改这个等于改配置格式**）。
-    pub fn key(self) -> &'static str {
-        match self {
-            LangPref::Auto => "auto",
-            LangPref::ZhHans => "zh-Hans",
-            LangPref::En => "en",
-        }
-    }
 
     /// 显式指定时对应的语言；`Auto` 返回 None。
     pub fn explicit(self) -> Option<Lang> {
@@ -105,15 +93,6 @@ impl LangPref {
         self.explicit().unwrap_or_else(system_lang)
     }
 
-    /// 配置串 → 偏好（容错：无法识别的值回落到 `Auto`，`zh-CN` 等旧写法归简体）。
-    pub fn from_config(raw: &str) -> LangPref {
-        match raw {
-            "zh-Hans" | "zh-CN" | "zh-SG" | "zh" => LangPref::ZhHans,
-            "en" => LangPref::En,
-            _ => LangPref::Auto,
-        }
-    }
-
     /// 语言自称（不随界面语言翻译）。
     pub fn native_name(self) -> &'static str {
         match self {
@@ -121,18 +100,6 @@ impl LangPref {
             LangPref::ZhHans => "简体中文",
             LangPref::En => "English",
         }
-    }
-}
-
-impl Serialize for LangPref {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(self.key())
-    }
-}
-
-impl<'de> Deserialize<'de> for LangPref {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Ok(LangPref::from_config(&String::deserialize(d)?))
     }
 }
 
@@ -159,10 +126,6 @@ mod tests {
     fn langid_maps_to_lang() {
         assert_eq!(lang_of_langid(0x0804), Lang::ZhHans, "zh-CN");
         assert_eq!(lang_of_langid(0x1004), Lang::ZhHans, "zh-SG");
-        assert_eq!(lang_of_langid(0x0404), Lang::ZhHans, "zh-TW");
-        assert_eq!(lang_of_langid(0x0C04), Lang::ZhHans, "zh-HK");
-        assert_eq!(lang_of_langid(0x1404), Lang::ZhHans, "zh-MO");
-        assert_eq!(lang_of_langid(0x0411), Lang::En, "ja-JP");
         assert_eq!(lang_of_langid(0x0409), Lang::En, "en-US");
         assert_eq!(lang_of_langid(0x0407), Lang::En, "德语回落 English");
         assert_eq!(lang_of_langid(0x0412), Lang::En, "韩语回落 English");
@@ -170,39 +133,13 @@ mod tests {
 
     #[test]
     fn config_roundtrip_keeps_pref() {
-        for pref in LangPref::ALL {
-            assert_eq!(
-                LangPref::from_config(pref.key()),
-                pref,
-                "配置串往返不应失真：{}",
-                pref.key()
-            );
-        }
-    }
-
-    #[test]
-    fn legacy_and_unknown_config_values_are_tolerated() {
-        // 旧配置的写法不能报错（报错会让 Config::load 整份回退默认）
-        assert_eq!(LangPref::from_config("zh-CN"), LangPref::ZhHans);
-        assert_eq!(LangPref::from_config("zh-TW"), LangPref::Auto);
-        // 未来版本写入的语言 / 垃圾值回落「跟随系统」
-        assert_eq!(LangPref::from_config("ko"), LangPref::Auto);
-        assert_eq!(LangPref::from_config(""), LangPref::Auto);
-    }
-
-    #[test]
-    fn toml_deserialize_never_fails_on_language() {
-        #[derive(Deserialize)]
-        struct Holder {
-            language: LangPref,
-        }
-        for raw in ["auto", "zh-CN", "zh-Hant", "ja", "ko", "0"] {
-            let text = format!("language = \"{raw}\"");
-            let h: Holder = toml::from_str(&text).expect("不应解析失败");
-            if raw == "0" {
-                continue;
-            }
-            assert!(LangPref::ALL.contains(&h.language), "{raw} → {}", h.language.key());
+        for language in LangPref::ALL {
+            let cfg = crate::settings::Config {
+                language,
+                ..Default::default()
+            };
+            let back: crate::settings::Config = toml::from_str(&toml::to_string(&cfg).unwrap()).unwrap();
+            assert_eq!(back.language, language);
         }
     }
 

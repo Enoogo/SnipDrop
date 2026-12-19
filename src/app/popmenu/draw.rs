@@ -23,7 +23,7 @@ pub(super) fn present(ctx: &Ctx) {
     let s = ctx.scale;
     let item_h = (ITEM_H as f32 * s) as i32;
     let pad_x = (PAD_X as f32 * s) as i32;
-    let font_size = 14.0 * s;
+    let font_size = 16.0 * s;
     let text_h = (font_size * 1.2) as i32;
 
     // 内容背景（圆角矩形，窗口四角透明）+ 1px 细边框提供对比度（替代阴影）
@@ -35,9 +35,9 @@ pub(super) fn present(ctx: &Ctx) {
             w: ctx.w,
             h: ctx.h,
         },
-        CORNER,
-        p.bg,
-        Some(p.border),
+        CORNER * s,
+        p.container,
+        Some(p.divider),
     );
 
     for (i, it) in ctx.items.iter().enumerate() {
@@ -60,14 +60,29 @@ pub(super) fn present(ctx: &Ctx) {
             h: item_h,
         };
         if ctx.hover == Some(i) {
-            rounded_rect(&mut pix, rect, 0.0, p.row_hover, None);
+            rounded_rect(&mut pix, rect, 0.0, p.accent_soft, None);
         }
-        let color = p.text;
+        use crate::render::icon::{self, Icon};
+        let glyph = match it.id {
+            crate::app::IDM_SHOT => Icon::Capture,
+            crate::app::IDM_PIN => Icon::Pin,
+            crate::app::IDM_EXIT => Icon::Exit,
+            _ => Icon::General,
+        };
+        let color = if ctx.hover == Some(i) { p.accent } else { p.text };
+        icon::draw(
+            &mut pix,
+            glyph,
+            pad_x as f32 + 11. * s,
+            (y + item_h / 2) as f32,
+            25. * s,
+            color,
+        );
         let ty = y + (item_h - text_h) / 2;
         let spec = dwrite::FontSpec::new(font_size);
         dwrite::draw(
             &mut pix,
-            FPoint::new(pad_x as f32, ty as f32),
+            FPoint::new(pad_x as f32 + 36. * s, ty as f32),
             it.text,
             &spec,
             color,

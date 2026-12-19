@@ -18,7 +18,7 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
     let d = (28. * s) as i32;
     let left = panel.nav_w() + (PAD as f32 * s) as i32;
     let mut icons = Vec::new();
-    let mut add = |key, label: &str, size, y| {
+    let mut add = |key, label: &str, size, y, left: i32| {
         let w = measure(label, &FontSpec::new(size * s)).0;
         icons.push((
             key,
@@ -37,7 +37,7 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
         _ => None,
     };
     if let Some(k) = header {
-        add(k, panel.section.title(), 20., (10. * s) as i32);
+        add(k, panel.section.title(), 24., (18. * s) as i32, left);
     }
     for item in &layout.items {
         let Item::Row(r) = item else { continue };
@@ -45,12 +45,14 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
             RowId::OpenLogFolder => K::LogHelp,
             RowId::QuickDir => K::DirHelp,
             RowId::DropEnabled => K::DropSaveHint,
+            RowId::DropMinEdge => K::DropSizeHint,
+            RowId::DropEnlarge => K::DropEnlargeHint,
             RowId::DropKeep => K::DropDismissHint,
             RowId::DropDwellRadius => K::DropDwellHelp,
             RowId::DropRepulsion => K::DropRepulsionHelp,
             _ => continue,
         };
-        add(k, r.label, 16., r.rect.y + (r.rect.h - d) / 2);
+        add(k, r.label, 16., r.rect.y + (r.rect.h - d) / 2, r.rect.x + r.label_pad);
     }
     icons
 }

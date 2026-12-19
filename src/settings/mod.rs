@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 配置（SYS-5）：`%APPDATA%\airsnip\config.toml`，缺失或损坏时回退默认值。
+//! 配置（SYS-5）：`%APPDATA%\snipdrop\config-v2.toml`，缺失或损坏时回退默认值。
 //!
 //! 分工：本文件根结构 `Config` 与默认值，`types` 配置枚举与保存偏好，
-//! `load` 读取 / 迁移 / 落盘，`swatch` 色块迁移（EDT-19）。
 
 mod drop_config;
 pub use drop_config::{Corner, DropConfig};
@@ -10,7 +9,6 @@ pub mod hotkey;
 mod load;
 pub mod panel;
 pub mod quick_save;
-mod swatch;
 pub mod toolbar;
 mod types;
 
@@ -21,11 +19,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::LangPref;
 
-pub use types::UpdateMode;
-
 pub use hotkey::{HotkeyConfig, ToolKeys, UNBOUND};
 pub use quick_save::{ExistingFile, QuickSaveConfig, SaveFormat};
-pub use swatch::{de_swatches, default_swatches};
 pub use toolbar::{GroupState, ToolbarConfig, ToolbarGroup, ToolbarSlot};
 pub use types::{DoubleClickAction, NameStyle, PinPosition, SavePrefs, ThemeSetting, UiScale};
 
@@ -34,7 +29,6 @@ pub use types::{DoubleClickAction, NameStyle, PinPosition, SavePrefs, ThemeSetti
 #[serde(default)]
 pub struct Config {
     /// 界面语言（I18N-1，issue #151 / ADR 0047）：English / 简体中文 / 跟随系统。
-    /// **容错反序列化**（`LangPref`）：旧配置的 `zh-CN` 与未来未知值都不能让整份配置回退默认。
     pub language: LangPref,
     pub theme: ThemeSetting,
     pub hotkey: HotkeyConfig,
@@ -64,8 +58,6 @@ pub struct Config {
     pub ui_scale: UiScale,
     /// 工具栏 2 个纯色块的颜色（EDT-7 / EDT-19）：双击色块取色改写，缺省为红 / 橙黄。
     /// 第 3 格是渐变色块，不存颜色（`Gradient` 不写配置，详见 ADR 0043）。
-    /// 旧配置存的是 5 个纯色：`migrate_swatches` 取第 2、3 项迁移。
-    #[serde(default = "default_swatches", deserialize_with = "de_swatches")]
     pub swatch_colors: [[u8; 4]; crate::editor::SOLID_COUNT],
     /// 上次选中的色块下标（0..`SWATCH_COUNT`，含渐变色块）：下次截图沿用。
     pub color_index: usize,
@@ -82,8 +74,7 @@ pub struct Config {
     pub confirm_cancel: bool,
     /// 工具栏可见性（EDT-16，issue #143）：纯视觉偏好，只存隐藏集合、默认全可见。
     pub toolbar: ToolbarConfig,
-    /// 保存文件名模板（OUT-2）。**0.13 起只为老配置迁移服务**（`quick_save.template` 的
-    /// 缺省来源）；另存为对话框的文件名预填也仍按它的等价模板取值。
+    /// 另存为对话框的文件名模板。
     pub name_style: NameStyle,
     /// 快速保存（OUT-2 / ADR 0041）：路径模板、格式、同名策略与通知 / 剪贴板开关。
     pub quick_save: QuickSaveConfig,
@@ -94,17 +85,6 @@ pub struct Config {
     pub last_save_dir: Option<String>,
     /// 长截图拼接高度上限（像素，LNG-7，默认 30000）。
     pub longshot_max_height: u32,
-    /// 旧字段（0.14 及以前）：启动时自动检查更新开关。
-    /// 只为迁移服务（`UpdateMode::from_legacy`），写盘时不再输出。
-    #[serde(default, skip_serializing)]
-    pub auto_check_update: bool,
-    /// 更新模式（SYS-7 / ADR 0061）：关闭 / 仅检查并提示（默认）/ 后台静默更新。
-    /// 手写容错反序列化：旧配置的 `auto_check_update = bool` 与未知值都不能让
-    /// 整份配置解析失败（否则 `Config::load` 会把用户其它设置一起重置）。
-    #[serde(default, deserialize_with = "types::de_update_mode")]
-    pub update_mode: UpdateMode,
-    /// 用户选择「跳过此版本」的版本号（SYS-7）。
-    pub skipped_version: Option<String>,
 }
 
 impl Default for Config {
@@ -136,9 +116,6 @@ impl Default for Config {
             last_save_ext: None,
             last_save_dir: None,
             longshot_max_height: 30000,
-            auto_check_update: true,
-            update_mode: UpdateMode::Silent,
-            skipped_version: None,
         }
     }
 }

@@ -9,7 +9,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{MAPVK_VK_TO_CHAR, MapVirtualKe
 use crate::i18n::SettingsKey as K;
 
 /// 未绑定语义：虚拟键码为 0 表示「该项不绑定任何键」（SYS-2）。
-/// 旧配置里不存在 0 值，只在用户显式清空时出现，回退默认逻辑不受影响。
 pub const UNBOUND: u32 = 0;
 
 /// 热键配置：每键独立虚拟键码 + 修饰键位标志（0 = 无修饰键，SYS-2 需提示风险）。
@@ -36,9 +35,6 @@ pub struct HotkeyConfig {
     pub last_area_key: u32,
     pub clear_drop_key: u32,
     pub clear_drop_modifiers: u32,
-    /// 遗留字段（旧版本两键共享修饰键，TOML 键名仍为 `modifiers`）：仅加载迁移用，不再写入。
-    #[serde(default, skip_serializing, rename = "modifiers")]
-    pub legacy_modifiers: u32,
 }
 
 impl Default for HotkeyConfig {
@@ -52,7 +48,7 @@ impl Default for HotkeyConfig {
             recapture_modifiers: 0,
             border_key: UNBOUND,
             border_modifiers: 0,
-            longshot_key: UNBOUND,
+            longshot_key: 0x4C,
             save_key: UNBOUND,
             save_modifiers: 0,
             quick_save_key: UNBOUND,
@@ -61,7 +57,6 @@ impl Default for HotkeyConfig {
             last_area_key: UNBOUND,
             clear_drop_key: UNBOUND,
             clear_drop_modifiers: 0,
-            legacy_modifiers: 0,
         }
     }
 }

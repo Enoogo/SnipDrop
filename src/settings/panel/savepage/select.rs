@@ -104,10 +104,10 @@ pub(super) fn apply_option(panel: &mut Panel, id: RowId, index: usize) {
 pub(super) fn pill_rect(panel: &Panel, row: &Row, value: &str) -> SelRect {
     let s = panel.scale;
     let size = 15.0 * s;
-    let text = format!("{value}   ▾");
-    let (tw, _) = dwrite::measure(&text, &dwrite::FontSpec::new(size));
-    let bw = ((tw + 24.0 * s) as i32).min(row.control.w);
-    let bh = ((30.0 * s) as i32).min(row.control.h);
+    let text = value;
+    let (tw, _) = dwrite::measure(text, &dwrite::FontSpec::new(size));
+    let bw = ((tw + 52.0 * s) as i32).min(row.control.w);
+    let bh = ((36.0 * s) as i32).min(row.control.h);
     SelRect {
         x: row.control.x + row.control.w - bw,
         y: row.control.y + (row.control.h - bh) / 2,
@@ -243,8 +243,7 @@ pub(super) fn draw_select(pixmap: &mut Pixmap, panel: &Panel, row: &Row, value: 
     let p = panel.palette;
     let s = panel.scale;
     let size = 15.0 * s;
-    // 箭头固定用 `▾`（不用 `▴`）：部分字体没有 `▴` 字形，会回退成别的形状反而看着是「朝下」。
-    let text = format!("{value}   ▾");
+    let text = value;
     let rect = pill_rect(panel, row, value);
     rounded_rect(
         pixmap,
@@ -253,13 +252,22 @@ pub(super) fn draw_select(pixmap: &mut Pixmap, panel: &Panel, row: &Row, value: 
         [p.bg[0], p.bg[1], p.bg[2], 255],
         Some(if open { p.accent } else { p.border }),
     );
-    let (tw, _) = dwrite::measure(&text, &dwrite::FontSpec::new(size));
-    let x = rect.x as f32 + (rect.w as f32 - tw) / 2.0;
+    let (tw, _) = dwrite::measure(text, &dwrite::FontSpec::new(size));
+    let cx = (rect.x + rect.w) as f32 - 18. * s;
+    crate::render::icon::draw(
+        pixmap,
+        crate::render::icon::Icon::Expand,
+        cx,
+        (rect.y + rect.h / 2) as f32,
+        16. * s,
+        p.text_dim,
+    );
+    let x = rect.x as f32 + (rect.w as f32 - tw - 20. * s) / 2.0;
     let y = rect.y as f32 + (rect.h as f32 - size * 1.2) / 2.0;
     dwrite::draw(
         pixmap,
         Point::new(x, y),
-        &text,
+        text,
         &dwrite::FontSpec::new(size),
         if open { p.accent } else { p.text },
         Transform::identity(),

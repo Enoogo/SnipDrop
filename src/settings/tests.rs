@@ -1,89 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 配置单测：旧配置迁移与字段缺省。
-
+//! 配置缺省与往返测试。
 use super::*;
-
-/// 本批次最重要的一条回归：旧配置里的 `language = "zh-CN"` 与新版本写入的未知语言
-/// **都不能让 `toml::from_str` 失败**——一旦失败，`Config::load` 的 `unwrap_or_default()`
-/// 会把用户的热键 / 保存路径 / 工具栏隐藏项一起重置回默认值。
-#[test]
-fn legacy_language_does_not_reset_other_settings() {
-    for raw in ["zh-CN", "zh-TW", "ko", ""] {
-        let text = format!("language = \"{raw}\"\nauto_check_update = false\nlongshot_max_height = 12345\n");
-        let cfg: Config = toml::from_str(&text).expect("旧 / 未知语言值不应解析失败");
-        assert!(!cfg.auto_check_update, "{raw}：其它字段不应被语言字段拖累重置");
-        assert_eq!(cfg.longshot_max_height, 12345, "{raw}");
-    }
-    // 旧写法落到简体中文（而不是「跟随系统」：当时的界面就是中文）
-    let cfg: Config = toml::from_str("language = \"zh-CN\"").unwrap();
-    assert_eq!(cfg.language, LangPref::ZhHans);
-}
-
-/// 缺字段时语言默认「跟随系统」。
 #[test]
 fn missing_language_defaults_to_auto() {
     let cfg: Config = toml::from_str("theme = \"dark\"").unwrap();
     assert_eq!(cfg.language, LangPref::Auto);
-}
-
-/// 更新模式（SYS-7 / ADR 0061，issue #282）：默认后台静默更新（用户确认）；旧 `auto_check_update`
-/// 由 `Config::load` 折算为三档（老用户不静默）；新字段反序列化容错（未知值回落默认），写盘不再输出旧字段。
-#[test]
-fn update_mode_defaults_and_legacy_migration() {
-    // 默认：后台静默更新
-    assert_eq!(Config::default().update_mode, UpdateMode::Silent);
-    // 新字段往返
-    for m in UpdateMode::ALL {
-        let cfg = Config {
-            update_mode: m,
-            ..Default::default()
-        };
-        let text = toml::to_string_pretty(&cfg).unwrap();
-        assert!(!text.contains("auto_check_update"), "旧字段不应再写盘：{text}");
-        let back: Config = toml::from_str(&text).unwrap();
-        assert_eq!(back.update_mode, m, "往返失真：{m:?}");
-        assert_eq!(UpdateMode::from_config(m.key()), m);
-    }
-    // 容错：未知值不报错，回落默认（Silent）
-    let cfg: Config = toml::from_str("update_mode = \"future-mode\"").unwrap();
-    assert_eq!(cfg.update_mode, UpdateMode::Silent);
-    // 旧 bool → 三档
-    assert_eq!(UpdateMode::from_legacy(true), UpdateMode::Notify);
-    assert_eq!(UpdateMode::from_legacy(false), UpdateMode::Off);
-    // 经 `parse_with_migrations`（即 `Config::load` 的纯逻辑部分）：旧配置折算三档
-    let legacy_on = Config::parse_with_migrations("auto_check_update = true\nlongshot_max_height = 12345\n");
-    assert_eq!(legacy_on.update_mode, UpdateMode::Notify);
-    assert_eq!(legacy_on.longshot_max_height, 12345, "其它设置不受迁移影响");
-    let legacy_off = Config::parse_with_migrations("auto_check_update = false\n");
-    assert_eq!(legacy_off.update_mode, UpdateMode::Off);
-    // 已有新字段时旧字段不得覆盖它
-    let both = Config::parse_with_migrations("auto_check_update = false\nupdate_mode = \"silent\"\n");
-    assert_eq!(both.update_mode, UpdateMode::Silent);
-    // 空 / 损坏文本回落默认
-    assert_eq!(Config::parse_with_migrations("").update_mode, UpdateMode::Silent);
-    assert_eq!(
-        Config::parse_with_migrations("not = [valid").update_mode,
-        UpdateMode::Silent
-    );
-    // 模式语义
-    assert!(!UpdateMode::Off.checks());
-    assert!(UpdateMode::Notify.checks() && !UpdateMode::Notify.is_silent());
-    assert!(UpdateMode::Silent.checks() && UpdateMode::Silent.is_silent());
-}
-
-/// 旧配置（共享 modifiers）能正确迁移到各键独立修饰键。
-#[test]
-fn legacy_shared_modifiers_migrate() {
-    let old = "[hotkey]\nscreenshot_key = 0x70\npin_key = 0x72\nmodifiers = 1\n";
-    let h = Config::parse_with_migrations(old).hotkey;
-    assert_eq!(
-        Config::parse_with_migrations("[hotkey]\nscreenshot_key = 112")
-            .hotkey
-            .screenshot_modifiers,
-        0
-    );
-    assert_eq!(h.screenshot_modifiers, 1);
-    assert_eq!(h.pin_modifiers, 1);
 }
 
 /// 新格式各键独立修饰键，互不干扰。
@@ -103,7 +24,6 @@ fn per_key_modifiers_roundtrip() {
     let back: Config = toml::from_str(&text).unwrap();
     assert_eq!(back.hotkey.screenshot_modifiers, 1);
     assert_eq!(back.hotkey.pin_modifiers, 4);
-    assert!(!text.contains("legacy_modifiers"), "遗留字段不应写入配置：{text}");
 }
 
 /// 再次截图键（issue #118）：默认未设置；旧配置缺字段时回退默认值，新值能往返。
@@ -149,22 +69,22 @@ fn name_style_roundtrip_and_defaults() {
     assert_eq!(back.name_style.title(), "仅日期");
 }
 
-/// 长截图键（M5）：默认未设置；旧配置缺字段时回退默认值，新值能往返。
+/// 长截图键（M5）：默认 L；旧配置缺字段时回退默认值，新值能往返。
 #[test]
 fn longshot_key_defaults_and_roundtrip() {
-    assert_eq!(HotkeyConfig::default().longshot_key, 0);
+    assert_eq!(HotkeyConfig::default().longshot_key, 0x4C);
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
-    assert_eq!(old.hotkey.longshot_key, 0);
+    assert_eq!(old.hotkey.longshot_key, 0x4C);
 
     let cfg = Config {
         hotkey: HotkeyConfig {
-            longshot_key: 0x4C, // L
+            longshot_key: 0x4A, // J
             ..Default::default()
         },
         ..Default::default()
     };
     let back: Config = toml::from_str(&toml::to_string_pretty(&cfg).unwrap()).unwrap();
-    assert_eq!(back.hotkey.longshot_key, 0x4C);
+    assert_eq!(back.hotkey.longshot_key, 0x4A);
 }
 
 /// 快速选区键（ADR 0040）：旧配置缺字段时回退 F / R，新值能往返。
@@ -293,19 +213,11 @@ fn control_snap_defaults_and_roundtrip() {
     assert!(!back.control_snap);
 }
 
-/// 色块颜色（EDT-7 / EDT-19）：默认红 / 橙黄；旧 5 项迁移到 2 项，新值能往返。
+/// 色块颜色（EDT-7 / EDT-19）：默认红 / 橙黄；新值能往返。
 #[test]
 fn swatch_colors_defaults_and_roundtrip() {
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
     assert_eq!(old.swatch_colors, crate::editor::DEFAULT_COLORS, "旧配置应回退预设色");
-
-    // 旧格式（5 个纯色：白 / 红 / 橙 / 绿 / 蓝）→ 取红、橙黄
-    let legacy: Config = toml::from_str(
-        "swatch_colors = [[255,255,255,255],[229,57,53,255],[251,140,0,255],[67,160,71,255],[30,136,229,255]]\n",
-    )
-    .unwrap();
-    assert_eq!(legacy.swatch_colors[0], [229, 57, 53, 255], "迁移应保留红");
-    assert_eq!(legacy.swatch_colors[1], [251, 140, 0, 255], "迁移应保留橙黄");
 
     let mut colors = crate::editor::DEFAULT_COLORS;
     colors[1] = [142, 36, 170, 255];

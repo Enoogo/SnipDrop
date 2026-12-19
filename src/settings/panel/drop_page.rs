@@ -15,6 +15,8 @@ pub(super) fn commit(panel: &mut Panel, id: RowId, text: &str) {
         }
     } else if let Ok(v) = text.trim().parse::<u16>() {
         match id {
+            RowId::DropMinEdge => d.min_edge = v,
+            RowId::DropEnlargeEdge if v > 0 => d.enlarge_edge = v,
             RowId::DropRadius => d.radius = v,
             RowId::DropRepulsion => d.repulsion = v,
             RowId::DropDwellTime if v > 0 => d.dwell_ms = v,
@@ -29,6 +31,7 @@ pub(super) fn disabled(panel: &Panel, id: RowId) -> bool {
     panel.section == Section::Drop
         && id != RowId::DropEnabled
         && (!panel.config.drop.enabled
+            || (id == RowId::DropEnlargeEdge && !panel.config.drop.enlarge)
             || (id == RowId::DropRadius && !panel.config.drop.rounded)
             || (id == RowId::DropRepulsion && panel.config.drop.allow_overlap))
 }

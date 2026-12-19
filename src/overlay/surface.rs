@@ -77,6 +77,8 @@ impl super::Overlay {
 /// 位置由调用方算好传入（选区走 `text_rect`，吸附候选还要再夹回屏内，见 ADR 0037），
 /// 字色纯白；字号随显示器 DPI 缩放（CAP-5）。
 pub(super) fn draw_info_text(pixmap: &mut Pixmap, r: SelRect, sel: SelRect, ui: Ui) {
+    // 白色尺寸文字在有字的底图上也应清晰可读。
+    super::shape::rounded_rect(pixmap, r, ui.f(8.), [32, 29, 38, 232], None);
     let text = format!("{} × {}", sel.w, sel.h);
     // 字重加粗：16px 常规字重在暗底上偏细发灰，加粗后笔画更实且不刺眼。
     let mut spec = FontSpec::new(info_font_size(ui));

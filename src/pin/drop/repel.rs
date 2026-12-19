@@ -53,7 +53,7 @@ pub(super) fn push(hwnd: HWND, dx: i32, dy: i32) {
         let active = at(a, a.left + dx, a.top + dy);
         for i in 0..list.len() {
             let (id, p) = &list[i];
-            if *id == hwnd || !near(active, p.placed, gap) {
+            if *id == hwnd || p.closing.is_some() || !near(active, p.placed, gap) {
                 continue;
             }
             let free = |c| {

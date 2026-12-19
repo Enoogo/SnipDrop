@@ -17,19 +17,19 @@ pub use layout::*;
 pub use scale::*;
 
 /// 窗口内容总宽（横向桌面窗口，宽高比约 1.4）。
-pub const W: i32 = 720;
+pub const W: i32 = 880;
 /// 窗口内容总高：固定值，避免切换分类时窗口上下跳动。
-pub const H: i32 = 552;
+pub const H: i32 = 584;
 /// 左侧导航栏宽。
-pub const NAV_W: i32 = 124;
+pub const NAV_W: i32 = 184;
 /// 左右边距。
 pub const PAD: i32 = 24;
 /// 导航项高度。
-pub const NAV_H: i32 = 44;
+pub const NAV_H: i32 = 64;
 /// 右侧内容区顶部节标题高度。
-pub const CONTENT_HEADER_H: i32 = 40;
+pub const CONTENT_HEADER_H: i32 = 64;
 /// 内容行高度。
-pub const ROW_H: i32 = 46;
+pub const ROW_H: i32 = 48;
 /// 两列排布时的列间距（快捷键页与「工具栏」页，见 `layout`）。
 pub const GRID_GAP: i32 = 8;
 /// 单元格内容的水平内边距（多列排布：单元格比整行窄，内边距略小）。
@@ -43,7 +43,7 @@ pub const GROUP_H: i32 = 24;
 /// 「工具栏」页单元格的水平内边距（多列布局，比整行小）。
 pub const CELL_PAD: i32 = 6;
 /// 开关胶囊宽度（绘制与命中共用，避免两处各写一份）。
-pub const TOGGLE_W: i32 = 36;
+pub const TOGGLE_W: i32 = 52;
 /// 快捷键行右侧清除按钮边长（与键帽同高，视觉上齐平）。
 pub const CLEAR_BTN: i32 = 30;
 /// 键帽与清除按钮之间的间隔。
@@ -57,7 +57,7 @@ pub const KEYCAP_H: i32 = 30;
 /// 路径模板输入框的高度（OUT-2 / ADR 0041）：比行矮，留出上下呼吸空间。
 pub const INPUT_H: i32 = 34;
 /// 快捷键页子页签行的高度（ADR 0041）。
-pub const TAB_H: i32 = 32;
+pub const TAB_H: i32 = 44;
 /// 子页签左右内边距（文字之外）。
 pub const TAB_PAD: i32 = 16;
 /// 分段控件内选中胶囊相对单元格的内缩：有内缩 + 外框才看得出「这是一排可点的按钮」。
@@ -119,7 +119,7 @@ pub enum RowId {
     HotkeyQuickSave,
     /// 贴图边框切换热键（M2b，默认未设置）。
     HotkeyBorder,
-    /// 长截图键（覆盖层内按下，默认未设置）。
+    /// 长截图键（覆盖层内按下，默认 L）。
     HotkeyLongshot,
     /// 全屏键（覆盖层内按下，默认未设置，ADR 0040）：光标所在显示器的整屏作为选区。
     HotkeyFullscreen,
@@ -180,6 +180,10 @@ pub enum RowId {
     UiScale200,
     DropEnabled,
     DropEdit,
+    DropMinEdge,
+    DropEnlarge,
+    DropEnlargeEdge,
+    DropAnimate,
     DropScale,
     DropKeep,
     DropShadow,
@@ -515,9 +519,13 @@ mod tests {
                 Section::Drop => vec![
                     RowId::DropEnabled,
                     RowId::DropEdit,
-                    RowId::DropScale,
                     RowId::DropKeep,
+                    RowId::DropScale,
+                    RowId::DropMinEdge,
+                    RowId::DropEnlarge,
+                    RowId::DropEnlargeEdge,
                     RowId::DropShadow,
+                    RowId::DropAnimate,
                     RowId::DropRounded,
                     RowId::DropRadius,
                     RowId::DropOverlap,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 配置读取、迁移与落盘（SYS-5）：`%APPDATA%\snipdrop\config.toml`，
-//! 字段缺省、引擎损坏与旧格式迁移都在这里；字段定义在 `super::Config`。
+//! 当前版本配置的读写（SYS-5）。
 
 use std::path::PathBuf;
 
@@ -15,63 +14,13 @@ impl Config {
 
     /// 配置文件路径。
     pub fn config_path() -> PathBuf {
-        Self::config_dir().join("config.toml")
+        Self::config_dir().join("config-v2.toml")
     }
 
     /// 加载配置：文件缺失或解析失败时回退默认值（SYS-5）。
     pub fn load() -> Self {
         let text = std::fs::read_to_string(Self::config_path()).unwrap_or_default();
-        let mut cfg = Self::parse_with_migrations(&text);
-        // 迁移：旧版快存模板拆为目录和文件名
-        cfg.quick_save.migrate();
-        // 迁移（EDT-19）：颜色组缩到 2 纯色 + 1 渐变，清掉指向旧色块的隐藏键
-        cfg.toolbar.migrate_swatch_keys();
-        cfg
-    }
-
-    /// 解析配置文本并做纯字段迁移（不碰磁盘，便于单测）：
-    /// - 缺文件 / 空串 / 解析失败 → 默认配置；
-    /// - 旧配置只有 `auto_check_update = bool` 时折算为三档 `update_mode`（ADR 0061）。
-    pub(crate) fn parse_with_migrations(text: &str) -> Self {
-        if text.trim().is_empty() {
-            return Config::default();
-        }
-        let Ok(raw) = toml::from_str::<toml::Value>(text) else {
-            return Config::default();
-        };
-        let has_mode = raw.get("update_mode").is_some();
-        let legacy = raw.get("auto_check_update").and_then(|v| v.as_bool());
-        // 单字段容错：某个字段类型不对时不要把整份配置打成默认值（ADR 0047 的教训）；
-        // 这里先按整体解析，失败时退回默认，只保留能确认的旧 `auto_check_update`。
-        let parsed = toml::from_str::<Config>(text);
-        let mut cfg = match parsed {
-            Ok(c) => c,
-            Err(_) => {
-                let mut d = Config::default();
-                if !has_mode && let Some(legacy) = legacy {
-                    d.update_mode = crate::settings::UpdateMode::from_legacy(legacy);
-                    d.auto_check_update = legacy;
-                }
-                return d;
-            }
-        };
-        if let Some(table) = raw.get("hotkey") {
-            let h = &mut cfg.hotkey;
-            // 旧配置单独指定按键时保留旧的共享修饰键或裸键。
-            if table.get("screenshot_modifiers").is_none()
-                && (table.get("screenshot_key").is_some() || table.get("modifiers").is_some())
-            {
-                h.screenshot_modifiers = h.legacy_modifiers;
-            }
-            if table.get("pin_modifiers").is_none() {
-                h.pin_modifiers = h.legacy_modifiers;
-            }
-        }
-        if !has_mode && let Some(legacy) = legacy {
-            cfg.update_mode = crate::settings::UpdateMode::from_legacy(legacy);
-            cfg.auto_check_update = legacy;
-        }
-        cfg
+        toml::from_str(&text).unwrap_or_default()
     }
 
     /// 保存配置：自动创建目录，写入失败静默忽略。

@@ -119,7 +119,7 @@ pub struct Overlay {
     fade_step: u32,
     /// 工具切换键配置（M3：数字键 1-5 切换标注工具）。
     tool_keys: crate::settings::ToolKeys,
-    /// 长截图键（覆盖层内按下，默认未设置；设置面板可改）。
+    /// 长截图键（覆盖层内按下，默认 L；设置面板可改）。
     longshot_key: u32,
     /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区，仅无选区时生效。
     fullscreen_key: u32,

@@ -26,7 +26,7 @@ pub(super) fn fixed_button_text(id: RowId) -> Option<&'static str> {
 /// 右对齐、不超出控件区。
 fn btn_geom(control: SelRect, text_w: f32, s: f32) -> SelRect {
     let pad = 16.0 * s;
-    let bh = (30.0 * s) as i32;
+    let bh = (40.0 * s) as i32;
     let bw = ((text_w + pad * 2.0) as i32).clamp((90.0 * s) as i32, control.w);
     SelRect {
         x: control.x + control.w - bw,
@@ -62,12 +62,11 @@ fn button_geom(panel: &Panel, row: &super::controls::Row) -> (SelRect, f32) {
 fn paint_button(pixmap: &mut Pixmap, panel: &Panel, btn: SelRect, text: &str, hovered: bool) {
     let p = panel.palette;
     let s = panel.scale;
-    let (fill, border, fg) = if hovered {
-        (p.accent_soft, p.accent, p.accent)
-    } else {
-        ([p.bg[0], p.bg[1], p.bg[2], 255], p.border, p.text)
-    };
-    rounded_rect(pixmap, btn, (6.0 * s) as f32, fill, Some(border));
+    let fg = p.on_accent;
+    rounded_rect(pixmap, btn, btn.h as f32 / 2., p.accent, None);
+    if hovered {
+        rounded_rect(pixmap, btn, btn.h as f32 / 2., [255, 255, 255, 28], None);
+    }
     let size = 15.0 * s;
     let (tw, _) = dwrite::measure(text, &dwrite::FontSpec::new(size));
     let x = btn.x as f32 + (btn.w as f32 - tw) / 2.0;

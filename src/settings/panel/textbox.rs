@@ -114,6 +114,8 @@ fn current(panel: &Panel, id: RowId, editing: bool) -> String {
     let d = panel.config.drop;
     let (value, unit) = match id {
         RowId::DropScale => (d.percent.to_string(), "%"),
+        RowId::DropMinEdge => (d.min_edge.to_string(), " px"),
+        RowId::DropEnlargeEdge => (d.enlarge_edge.to_string(), " px"),
         RowId::DropRadius => (d.radius.to_string(), " px"),
         RowId::DropRepulsion => (d.repulsion.to_string(), " px"),
         RowId::DropDwellRadius => (d.dwell_radius.to_string(), " px"),

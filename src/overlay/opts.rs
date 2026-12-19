@@ -11,7 +11,7 @@ use crate::theme::Palette;
 pub struct OverlayOpts {
     pub palette: &'static Palette,
     pub tool_keys: crate::settings::ToolKeys,
-    /// 长截图键（默认未设置，设置面板可改）。
+    /// 长截图键（默认 L，设置面板可改）。
     pub longshot_key: u32,
     /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区。
     pub fullscreen_key: u32,

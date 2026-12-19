@@ -142,16 +142,16 @@ SnipDrop 基于 [AirSnip](https://github.com/bd-dxg/airsnip)，沿用上游图�
 - ISC: https://opensource.org/license/isc-license-txt
 ## 图标与美术资源
 
-界面图标位于 `assets/icons/ui/`，统一取自 **Material Symbols**（Apache-2.0）；应用图标与 README 头图由 AirSnip 项目绘制。两类资源均与 GPL-3.0-only 兼容。
+应用及界面图标使用 **Material Symbols**（Apache-2.0）。上游插图保留原许可。
 
 ### Material Symbols（Apache-2.0）
 
 - 来源：https://github.com/google/material-design-icons（`symbols/web/*/materialsymbolsoutlined`）
 - 许可证：Apache-2.0，https://www.apache.org/licenses/LICENSE-2.0
-- 使用范围：`assets/icons/ui/` 下全部 27 个 SVG（`toolbar/*` / `status/*` / `panel/*`）。仅去掉 `width`/`height`、给 `<path>` 补 `fill="currentColor"`，图形未做其他修改。
+- 使用范围为 `assets/icons/ui/` 下的 SVG。移除宽高和固定颜色，在路径上设置 `fill="currentColor"`。应用及托盘图标 `assets/icons/app.ico` 使用 Google 的 `screenshot_region`，增加主题色圆底并栅格化为多个尺寸。
 
 ### 上游 AirSnip 项目美术资源
 
-- 范围：应用图标 `assets/icons/app.ico` / `logo.svg` / `logo-small.svg` / `logo-512.png`，以及 README 头图 `assets/hero.webp`。
+- 范围为历史资源 `assets/icons/logo.svg`、`logo-small.svg`、`logo-512.png` 和 `assets/hero.webp`。
 - 许可：与项目本体一致，GPL-3.0-only。
 

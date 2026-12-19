@@ -36,6 +36,8 @@ pub(super) fn toggle_on(panel: &Panel, id: RowId) -> Option<bool> {
         RowId::ColorPicker => panel.config.color_picker,
         // 快速保存的两个开关（OUT-2 / ADR 0041）
         RowId::DropEnabled => panel.config.drop.enabled,
+        RowId::DropEnlarge => panel.config.drop.enlarge,
+        RowId::DropAnimate => panel.config.drop.animate_close,
         RowId::DropEdit => panel.config.drop.edit,
         RowId::DropKeep => panel.config.drop.keep_files,
         RowId::DropShadow => panel.config.drop.shadow,
@@ -56,7 +58,7 @@ pub(super) fn draw_toggle(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
     let s = panel.scale;
     let c = &row.control;
     let tw = (super::controls::TOGGLE_W as f32 * s) as i32;
-    let th = (18.0 * s) as i32;
+    let th = (32.0 * s) as i32;
     let tx = c.x + c.w - tw;
     let ty = c.y + (c.h - th) / 2;
     let track = SelRect {
@@ -65,22 +67,34 @@ pub(super) fn draw_toggle(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         w: tw,
         h: th,
     };
-    rounded_rect(
-        pixmap,
-        track,
-        (th / 2) as f32,
-        if on { p.toggle_on } else { p.toggle_off },
-        None,
-    );
-    let kd = (14.0 * s) as i32;
-    let kx = if on { tx + tw - kd - 2 } else { tx + 2 };
+    if on {
+        rounded_rect(pixmap, track, th as f32 / 2., p.toggle_on, None);
+    } else {
+        rounded_rect(pixmap, track, th as f32 / 2., p.border, None);
+        let inset = (2. * s).round() as i32;
+        let inside = SelRect {
+            x: tx + inset,
+            y: ty + inset,
+            w: tw - inset * 2,
+            h: th - inset * 2,
+        };
+        rounded_rect(pixmap, inside, inside.h as f32 / 2., p.toggle_off, None);
+    }
+    let kd = (if on { 24. } else { 16. } * s) as i32;
+    let center = if on { tx + tw - th / 2 } else { tx + th / 2 };
     let knob = SelRect {
-        x: kx,
+        x: center - kd / 2,
         y: ty + (th - kd) / 2,
         w: kd,
         h: kd,
     };
-    rounded_rect(pixmap, knob, (kd / 2) as f32, [255, 255, 255, 255], None);
+    rounded_rect(
+        pixmap,
+        knob,
+        kd as f32 / 2.,
+        if on { p.on_accent } else { p.border },
+        None,
+    );
 }
 
 /// 主题单选：○ 外圈 + 选中时 ● 内圈。
@@ -95,9 +109,9 @@ pub(super) fn draw_radio(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         id => super::controls::ui_scale_of(id).is_some_and(|m| panel.config.ui_scale == m),
     };
     let c = &row.control;
-    let d = (14.0 * s) as i32;
+    let d = (20.0 * s) as i32;
     let ring = SelRect {
-        x: c.x + c.w - d,
+        x: c.x + c.w - d - (16. * s) as i32,
         y: c.y + (c.h - d) / 2,
         w: d,
         h: d,

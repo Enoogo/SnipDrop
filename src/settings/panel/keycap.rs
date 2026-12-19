@@ -43,13 +43,9 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel, row: &Row, hovered: bool)
     let c = &row.control;
     // ADR 0041：键帽框就是 `control`（两者不再重叠，清除按钮在框外侧）
     let kb = *c;
-    let fill = if capturing {
-        p.accent_soft
-    } else {
-        [p.bg[0], p.bg[1], p.bg[2], 255]
-    };
-    let border = if capturing { p.accent } else { p.border };
-    rounded_rect(pixmap, kb, (6.0 * s) as f32, fill, Some(border));
+    let fill = if capturing { p.accent_soft } else { p.container };
+    let border = if capturing { p.accent } else { p.divider };
+    rounded_rect(pixmap, kb, 12. * s, fill, Some(border));
 
     let text = keycap_text(panel, row.id);
     let size = 16.0 * s;
@@ -68,7 +64,7 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel, row: &Row, hovered: bool)
 
     // 清除按钮：悬停该行或该行处于捕获态时才出现（等于键帽高度，右侧对齐）
     if hovered || capturing {
-        rounded_rect_outline(pixmap, row.clear, (6.0 * s) as f32, p.border);
+        rounded_rect_outline(pixmap, row.clear, 12. * s, p.border);
         let icon_color = if bound { p.icon } else { p.icon_dim };
         icon::draw(
             pixmap,

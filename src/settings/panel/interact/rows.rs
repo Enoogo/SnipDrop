@@ -100,9 +100,17 @@ impl Panel {
                 self.config.drop.enabled = !self.config.drop.enabled;
                 self.config_dirty = true;
             }
-            RowId::DropEdit | RowId::DropKeep | RowId::DropShadow | RowId::DropRounded | RowId::DropOverlap => {
+            RowId::DropEnlarge
+            | RowId::DropAnimate
+            | RowId::DropEdit
+            | RowId::DropKeep
+            | RowId::DropShadow
+            | RowId::DropRounded
+            | RowId::DropOverlap => {
                 let d = &mut self.config.drop;
                 let field = match id {
+                    RowId::DropEnlarge => &mut d.enlarge,
+                    RowId::DropAnimate => &mut d.animate_close,
                     RowId::DropEdit => &mut d.edit,
                     RowId::DropKeep => &mut d.keep_files,
                     RowId::DropShadow => &mut d.shadow,
@@ -113,6 +121,8 @@ impl Panel {
                 self.config_dirty = true;
             }
             RowId::DropScale
+            | RowId::DropMinEdge
+            | RowId::DropEnlargeEdge
             | RowId::DropRadius
             | RowId::DropDwellRadius
             | RowId::DropDwellTime

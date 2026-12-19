@@ -1,39 +1,76 @@
-# SnipDrop 1.1.0
+# SnipDrop 1.2.0
 
-[Download the standalone Windows x64 EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.1.0/SnipDrop.exe) · [ZIP and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.1.0) · [简体中文](README.md)
+A single-file screenshot and annotation tool for Windows 10 and 11 x64. Press **Ctrl+Alt+S** to capture a region. Copy it, pin it for reference or drag the saved image into another app.
 
-Press **Ctrl+Alt+S** to take a screenshot. With Drop enabled, each capture appears as a floating thumbnail. Arrange several shots on your screen, then drag the files to a folder, chat, or upload area.
+[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.2.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.2.0/SnipDrop-v1.2.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.2.0) · [简体中文](README.md)
 
-## Get started
+## First capture
 
-1. Put `SnipDrop.exe` in a writable folder on Windows 10 or 11 x64 and run it. You don't need Rust. This build is unsigned and may prompt for elevation on administrator accounts.
-2. Right-click the system tray icon and open **Settings → Save**. SnipDrop creates a `Temp` folder next to the EXE on the first quick save. Click the path to change folders. You can save as PNG, JPEG, or WebP.
-3. Under **Settings → Drop**, turn on **Enable Drop**. It's off by default. Turn on **Edit after capture** if you want to add annotations before clicking Save.
-4. Press **Ctrl+Alt+S** and drag to select an area or click a detected window. Click an info icon for help.
+1. Put `SnipDrop.exe` in a writable folder and run it. No Rust installation is needed. The app is unsigned. Windows may show a UAC prompt. Left-click the tray icon for settings or right-click for the menu.
+2. Press **Ctrl+Alt+S**. Drag to select a region or click a detected window or control. Scroll to switch between candidates. Drag the handles to adjust the selection.
+3. Press **Enter** or **Ctrl+C** to copy. Use **Save** to choose a path or **Quick save** to write the file directly. Esc or right-click backs out. With annotations, the default is to ask for a second press before discarding.
+4. To drag a saved file from a floating preview, turn on **Settings → Drop → Enable Drop**. Drop starts off. Enable **Edit after capture** to keep the editor available before saving.
 
-## Move, drop, and dismiss thumbnails
+> **Upgrading** — Quit the previous instance first. Preferences now live in `%APPDATA%\snipdrop\config-v2.toml`. Your previous configuration is left untouched. Set your preferred shortcuts, save folder and Drop behavior again. The interface supports English and Simplified Chinese and follows the system language by default.
 
-- **Move a thumbnail** by dragging and releasing right away. The thumbnail you're moving stays on top. Nearby thumbnails move out of the way by default. Press Esc to cancel.
-- **Drop a file** by holding the pointer within a **12-pixel radius** for more than **500 ms** before you release the mouse button. Reaching the edge of the circle restarts the timer. You can change both values in Drop settings. The same rule applies to the desktop, so pausing there can move the file to your desktop.
-- File Explorer normally moves the original. Apps that only accept copies leave the original in place. If the target rejects the file, the thumbnail stays where you released it.
-- Right-click to dismiss one thumbnail. To dismiss them all, assign **Clear all thumbnails** under **Settings → Shortcuts → Drop**. **Both actions delete the associated files by default.** To keep them, turn on **Keep files when dismissing thumbnails**. Turning Drop off or exiting SnipDrop leaves files in place.
+## Drop
 
-## Appearance and layout
+![Drop settings with sample enlargement enabled](Pictures/drop-en.png)
 
-New thumbnails start at 30% of the original size. Enter a percentage greater than zero and up to 100, then press Enter. Shadows and rounded corners are on by default. The initial corner radius is 8 pixels. These options only affect the previews. Drop adds a number to duplicate filenames.
+With Drop enabled, releasing a selection saves the full-size image and opens a thumbnail. In editing mode, use **Save** or **Quick save** when finished to create the thumbnail. Enter copies the selection instead.
 
-**Allow thumbnails to overlap** is off by default. **Minimum spacing** sets the distance between thumbnail edges. It starts at 8 pixels. Set it to 0 to let the edges touch, or turn on overlap to stack thumbnails freely.
+- **Move** a preview by dragging and releasing promptly. Press Esc to cancel.
+- **Drop** a file into Explorer, a chat or an upload area by holding the pointer less than **3 px** from its resting point for more than **300 ms** before releasing. Reaching that radius restarts the timer. Both values are adjustable. The desktop also accepts drops.
+- **Check the target.** Explorer normally moves files. Copy-only targets keep the original. If the target refuses the file, the thumbnail remains where you released it.
+- **Dismiss** one thumbnail by right-clicking or hovering and clicking the translucent **×** at its top left. The shrink animation is on by default. Disable **Animate dismissal** for instant closing. Assign a shortcut under **Shortcuts → Drop** to clear all thumbnails.
 
-Thumbnails start in the upper-left corner of your primary screen and fill rows first. Pick any corner and choose whether to fill rows or columns first. SnipDrop gives priority to thumbnails you position by hand. When space runs out, it reduces the gaps first, then rearranges and shrinks thumbnails as needed.
+> **Dismissing or clearing thumbnails deletes their linked quick-save files by default.** Turn on **Keep files on dismissal** to keep them. Disabling Drop or quitting preserves files. Clearing previews does not empty the folder.
 
-## Upgrading from 1.0.0
+### Thumbnail sizes
 
-SnipDrop keeps your saved preferences in `%APPDATA%\snipdrop\config.toml`. To apply the new shortcuts, choose **Reset all** under **Shortcuts**. This replaces custom bindings. New installations use Ctrl+Alt+S for screenshots and leave the remaining capture and output shortcuts and Clear all thumbnails unassigned. Tool shortcuts are unchanged.
+Type a value and press Enter or click outside the field. Size changes affect new previews. The long edge is the larger of width and height. The file keeps its original resolution.
 
-SnipDrop supports English and Simplified Chinese. The default setting follows Windows, using Simplified Chinese on Chinese systems and English elsewhere. If you used a language that's no longer available, SnipDrop switches to the system default. Get updates from [GitHub Releases](https://github.com/Enoogo/SnipDrop/releases).
+| Option | Default | Effect |
+| --- | --- | --- |
+| Thumbnail size | 30% | Scale proportionally. Values above 0 and up to 100 are allowed. |
+| Minimum long edge | 120 px | Prevent shrinking below this size. Smaller originals stay at their native size. Set 0 to disable. |
+| Enlarge small captures | Off | When enabled, enlarge originals below the chosen target to that long edge. This takes priority over the percentage and minimum. |
+| Enlarge long edge to | 160 px | An 80 × 40 capture becomes a 160 × 80 preview when enlargement is on. |
+| Shadows and rounded corners | On | Corner radius starts at 8 px. |
+| Allow thumbnails to overlap | Off | Neighboring images move aside. Default spacing is 8 px. Set 0 for touching edges. |
 
-## Building and license
+Choose the starting corner and whether to fill rows or columns first. New thumbnails start on the primary work area. Manually placed thumbnails keep their positions where possible. When space runs out the app reduces spacing and may shrink previews to fit.
 
-Run `cargo build --locked --release` on Windows x64 with stable Rust and the MSVC build tools or the GNU toolchain with LLVM-MinGW windres on PATH. Run `pwsh -File scripts/package.ps1 -SkipBuild` to create the portable package in `dist`.
+## Tools and shortcuts
 
-This independent fork of [AirSnip 1.2.1](https://github.com/bd-dxg/airsnip) retains its icon and [GPL-3.0-only license](LICENSE). Changes on 2026-12-19 add the Drop workflow, replace About, isolate app settings and startup tasks, and remove the upstream update channel. See [third-party notices](THIRD-PARTY.md) and the [corresponding source](https://github.com/Enoogo/SnipDrop/tree/v1.1.0).
+![The Tools tab lists the default annotation keys](Pictures/shortcuts-en.png)
+
+Hover over a toolbar button for a hint. Choose a tool and drag inside the selection. Use **V** to select and move objects. Arrow keys move by 1 px, or 5 px with Shift. Delete or Backspace removes the selected annotation. Ctrl+Z undoes and Ctrl+Shift+Z redoes. Configure the visible tools under **Toolbar**. Hidden tools still work via shortcuts.
+
+For a screen color, start capturing and leave the region unselected. Move the pointer or use arrow keys to fine-tune the sample. Tap Shift to cycle through HEX, RGB and HSL. Press C to copy and exit.
+
+Under **Shortcuts**, click a key field and press the desired key combination. Hover over a row to reveal its clear button. Reset all replaces custom bindings. Capture uses Ctrl+Alt+S and scroll capture uses **L**. Re-capture, full screen, last area, save, quick save, pin, pin border and clear thumbnails start unassigned.
+
+## Scroll capture
+
+Select a scrolling area and press **L** while the editor is open. If Drop is on, enable editing first. Scroll down manually with some overlap between views. Ctrl+Z removes the last segment. If stitching fails, scroll back a little and try smaller steps.
+
+Press **Enter** to copy and save a PNG in `%USERPROFILE%\Pictures\snipdrop`, **Ctrl+S** to save as, or **Esc** to cancel. The default height limit is 30,000 px. Logs are available under General.
+
+## Saving
+
+![Save location, file naming template and format](Pictures/save-en.png)
+
+Quick saves go to `Temp` beside the EXE by default. Click the path to change it. PNG, JPEG and lossless WebP are supported. Enable clipboard copying if needed. A template such as `shot_$yyyy$-$MM$-$dd$_$HH$-$mm$-$ss$` uses local time. Use `$ts$` for Unix milliseconds. Check the preview before saving. Duplicate names get a suffix unless overwrite is selected. Drop always uses unique names.
+
+## Pinning and appearance
+
+Use the pin button or the tray command to pin a clipboard image. Drag to reposition, scroll to zoom, and hold Ctrl while scrolling to adjust opacity. Press Space to annotate, then Space or Enter to apply. Right-click for edit, copy, save and close options. Double-click or press Esc to close.
+
+Choose system, light or dark appearance. Automatic or fixed scaling from 100% to 200% affects controls only. For manual updates, visit [Releases](https://github.com/Enoogo/SnipDrop/releases).
+
+## Source and license
+
+Build on Windows with Rust stable using `cargo build --locked --release`. The GNU target uses the bundled linker and requires LLVM-MinGW windres on PATH. MSVC requires C++ Build Tools and the Windows SDK. Package with `pwsh -NoProfile -File scripts/package.ps1`.
+
+Adapted from [AirSnip 1.2.1](https://github.com/bd-dxg/airsnip) under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.2.0).

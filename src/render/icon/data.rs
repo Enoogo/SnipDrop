@@ -59,4 +59,17 @@ icon_table! {
     Cross => "status/cross.svg",
     // 设置面板行内按钮（SYS-2）
     Delete => "panel/delete.svg",
+    General => "panel/general.svg",
+    Toolbar => "panel/toolbar.svg",
+    Keys => "panel/keys.svg",
+    Storage => "panel/storage.svg",
+    Theme => "panel/theme.svg",
+    Drop => "panel/drop.svg",
+    Info => "panel/info.svg",
+    Expand => "panel/expand.svg",
+    Exit => "panel/exit.svg",
+    Capture => "panel/capture.svg",
+    Partial => "panel/partial.svg",
+    Checked => "panel/checked.svg",
+    Empty => "panel/empty.svg",
 }

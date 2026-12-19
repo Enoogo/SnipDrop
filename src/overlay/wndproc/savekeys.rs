@@ -5,8 +5,7 @@
 //! `WM_KEYDOWN` 与 `WM_SYSKEYDOWN`（Alt 组合）两条路径上共用同一份判定 ——
 //! 分开写迟早一条改了一条没改（`Alt+S` 与 `Ctrl+S` 就会有一边失效）。
 //!
-//! 判定顺序很关键：**组合键先于无修饰键的覆盖层键**（长截图 `S`、工具键、`F`/`R`），
-//! 否则 `Shift+S` / `Ctrl+S` 会被「长截图 S」抢走。
+//! 组合键先于无修饰键的覆盖层键，避免用户设定的保存组合键被长截图或工具键抢走。
 
 use super::Overlay;
 use super::quicksave::combo_match;

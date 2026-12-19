@@ -72,13 +72,11 @@ pub(super) fn begin(hwnd: HWND, lp: LPARAM) {
     };
     let mut origin = RECT::default();
     unsafe {
-        if !ClientToScreen(hwnd, &mut start).as_bool()
-            || !DragDetect(hwnd, start).as_bool()
-            || GetWindowRect(hwnd, &mut origin).is_err()
-        {
+        if !ClientToScreen(hwnd, &mut start).as_bool() || !DragDetect(hwnd, start).as_bool() {
             return;
         }
-        if SetTimer(Some(hwnd), TIMER, 10, None) == 0 {
+        super::close::hover(hwnd, false);
+        if GetWindowRect(hwnd, &mut origin).is_err() || SetTimer(Some(hwnd), TIMER, 10, None) == 0 {
             return;
         }
     }

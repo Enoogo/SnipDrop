@@ -15,8 +15,16 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         NavDrop => "Drop",
         DropEnabled => "Enable Drop",
         DropEdit => "Edit after capture",
+        DropMinEdge => "Minimum long edge",
+        DropEnlarge => "Enlarge small captures",
+        DropEnlargeEdge => "Enlarge long edge to",
+        DropAnimate => "Animate dismissal",
+        DropSizeHint => {
+            "The minimum applies after scaling. Smaller originals stay at their native size. Enter 0 for no minimum."
+        }
+        DropEnlargeHint => "Only originals below the target are enlarged. Size settings apply to new thumbnails.",
         DropScale => "Thumbnail size",
-        DropKeep => "Keep files when dismissing thumbnails",
+        DropKeep => "Keep files on dismissal",
         DropShadow => "Show shadows",
         DropRounded => "Round thumbnail corners",
         DropRadius => "Corner radius",
@@ -45,7 +53,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         DropSaveHint => "Drop uses your Save settings and keeps the image at its original size.",
         DropMoveHint => "Drag to reposition a thumbnail. Press Esc to cancel.",
         DropDismissHint => {
-            "When this is off, right-clicking a thumbnail or clearing all thumbnails deletes the associated files."
+            "When off, right-clicking, using the close button or clearing thumbnails also deletes the linked files."
         }
         DropFailed => "Couldn’t display or drag the thumbnail. Check the saved file and try again.",
 

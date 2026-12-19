@@ -85,7 +85,7 @@ impl ExistingFile {
 #[serde(default)]
 pub struct QuickSaveConfig {
     /// 保存目录（资源管理器选择）。`None` = 未设置，用 程序目录下的 Temp。
-    /// 仍支持 `%VAR%` 展开（迁移自旧的整条路径模板时目录段可能带变量）。
+    /// 仍支持 `%VAR%` 展开。
     pub dir: Option<String>,
     /// 文件名模板（**不含扩展名**，可含 `$yyyy$` 等变量）。`None` = 用 [`DEFAULT_NAME`]。
     pub name: Option<String>,
@@ -95,10 +95,6 @@ pub struct QuickSaveConfig {
     pub notify: bool,
     /// 保存成功后同时把同一张图放进剪贴板。
     pub also_copy: bool,
-    /// **遗留**：0.13 开发期只有一个「整条路径模板」字段，仅用于迁移拆分到 `dir` / `name`。
-    /// 不再写入（`skip_serializing`），迁移后清空。
-    #[serde(default, skip_serializing, rename = "template")]
-    pub legacy_template: Option<String>,
 }
 
 impl Default for QuickSaveConfig {
@@ -110,7 +106,6 @@ impl Default for QuickSaveConfig {
             on_exist: ExistingFile::Rename,
             notify: true,
             also_copy: false,
-            legacy_template: None,
         }
     }
 }
@@ -140,33 +135,6 @@ impl QuickSaveConfig {
         let dir = self.dir_or_default();
         let dir = dir.trim_end_matches(['\\', '/']);
         format!("{dir}\\{}", self.name_or_default())
-    }
-
-    /// 迁移（0.13 开发期 → 正式）：把遗留的整条路径模板拆成「目录 + 文件名」。
-    /// 只在两段都没设置时生效，用户已经分别填过就不动。
-    pub fn migrate(&mut self) {
-        if self.dir.is_some() || self.name.is_some() {
-            return;
-        }
-        let Some(t) = self.legacy_template.take() else {
-            return;
-        };
-        let t = t.trim();
-        if t.is_empty() {
-            return;
-        }
-        match t.rsplit_once(['\\', '/']) {
-            Some((dir, name)) => {
-                if !dir.is_empty() {
-                    self.dir = Some(dir.to_string());
-                }
-                if !name.is_empty() {
-                    self.name = Some(name.to_string());
-                }
-            }
-            // 只有文件名、没有目录：只用它做文件名，目录走默认
-            None => self.name = Some(t.to_string()),
-        }
     }
 }
 
@@ -215,40 +183,7 @@ mod tests {
 
     /// 遗留的整条路径模板会拆成两段；用户已分别配置过则不动。
     #[test]
-    fn legacy_template_migrates_into_dir_and_name() {
-        let mut cfg = QuickSaveConfig {
-            legacy_template: Some(r"%USERPROFILE%\Pictures\snipdrop\$ts$".into()),
-            ..Default::default()
-        };
-        cfg.migrate();
-        assert_eq!(cfg.dir.as_deref(), Some(r"%USERPROFILE%\Pictures\snipdrop"));
-        assert_eq!(cfg.name.as_deref(), Some("$ts$"));
-        assert!(cfg.legacy_template.is_none(), "迁移后应清空遗留字段");
-
-        // 只有文件名、没有目录
-        let mut cfg = QuickSaveConfig {
-            legacy_template: Some("shot".into()),
-            ..Default::default()
-        };
-        cfg.migrate();
-        assert_eq!(cfg.dir, None);
-        assert_eq!(cfg.name.as_deref(), Some("shot"));
-
-        // 已分别配置：迁移不覆盖
-        let mut cfg = QuickSaveConfig {
-            dir: Some(r"D:\keep".into()),
-            name: Some("keep".into()),
-            legacy_template: Some(r"E:\old\old".into()),
-            ..Default::default()
-        };
-        cfg.migrate();
-        assert_eq!(cfg.dir.as_deref(), Some(r"D:\keep"));
-        assert_eq!(cfg.name.as_deref(), Some("keep"));
-    }
-
-    /// 配置往返：两段分别落盘（稳定短值），遗留字段不再写入。
-    #[test]
-    fn roundtrip_and_legacy_defaults() {
+    fn roundtrip_and_defaults() {
         let cfg = crate::settings::Config {
             quick_save: QuickSaveConfig {
                 dir: Some(r"D:\shots".into()),
@@ -257,7 +192,6 @@ mod tests {
                 on_exist: ExistingFile::Overwrite,
                 notify: false,
                 also_copy: true,
-                legacy_template: None,
             },
             ..Default::default()
         };

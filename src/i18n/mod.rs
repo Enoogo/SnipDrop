@@ -88,9 +88,6 @@ mod tests {
         assert_eq!(Lang::ALL, [Lang::En, Lang::ZhHans]);
         assert_eq!(LangPref::ALL, [LangPref::En, LangPref::ZhHans, LangPref::Auto]);
         assert_eq!(LangPref::default(), LangPref::Auto);
-        for obsolete in ["ja", "zh-Hant"] {
-            assert_eq!(LangPref::from_config(obsolete), LangPref::Auto);
-        }
     }
 
     /// 占位符替换精确到 `{name}`，不做模糊匹配（避免 `{count}` 撞上 `{count}2`）。

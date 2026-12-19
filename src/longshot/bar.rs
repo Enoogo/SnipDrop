@@ -10,7 +10,7 @@ use tiny_skia::{Pixmap, Transform};
 use crate::editor::Point;
 use crate::i18n::LongshotKey as L;
 use crate::overlay::geometry::SelRect;
-use crate::overlay::shape::{paint_of, rounded_path, rounded_rect};
+use crate::overlay::shape::rounded_rect;
 use crate::overlay::ui::Ui;
 use crate::render::icon::{self, Icon};
 use crate::render::text as dwrite;
@@ -29,9 +29,9 @@ const BTN_BASE: f32 = 28.0;
 /// 内边距基准值。
 const PAD_BASE: f32 = 6.0;
 /// 圆角半径基准值。
-const RADIUS_BASE: f32 = 8.0;
+const RADIUS_BASE: f32 = 18.0;
 /// 按钮悬停底色的圆角（与覆盖层工具栏按钮同一档）。
-const BTN_RADIUS_BASE: f32 = 5.0;
+const BTN_RADIUS_BASE: f32 = 14.0;
 /// 文字字号基准值。
 const FONT_BASE: f32 = 15.0;
 
@@ -187,28 +187,14 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
     let radius = ui.f(RADIUS_BASE);
     let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
     let full = SelRect { x: 0, y: 0, w, h };
-    rounded_rect(pixmap, full, radius, p.bg, Some(p.border));
-    // 顶部强调条（2px，与工具栏选中色呼应）
-    let accent = SelRect {
-        x: 0,
-        y: 0,
-        w,
-        h: ui.px(3.0),
-    };
-    if let Some(path) = rounded_path(accent, radius) {
-        pixmap.fill_path(
-            &path,
-            &paint_of(p.accent),
-            tiny_skia::FillRule::Winding,
-            Transform::identity(),
-            None,
-        );
-    }
-
+    rounded_rect(pixmap, full, radius, p.container, Some(p.divider));
     // 右侧按钮：图标与覆盖层工具栏同源（`render::icon`），不再各画一套
     for (r, button) in &bar.hits {
         // 悬停底色（与普通截图工具栏同一档 `row_hover`）——长截图状态条原先没有任何
         // 鼠标反馈，滑过按钮看不出来能不能点
+        if *button == Button::Done {
+            rounded_rect(pixmap, btn_box(*r), ui.f(BTN_RADIUS_BASE), p.accent_soft, None);
+        }
         if state.hover == Some(*button) {
             rounded_rect(pixmap, btn_box(*r), ui.f(BTN_RADIUS_BASE), p.row_hover, None);
         }
@@ -217,7 +203,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
             Button::SaveAs => (Icon::Save, p.icon),
             // 与普通截图工具栏的文件组统一：「完成」= 复制到剪贴板 + 保存，用复制图标
             // （✓ 只能表达“结束”，看不出结果去了剪贴板）
-            Button::Done => (Icon::Copy, p.icon),
+            Button::Done => (Icon::Copy, p.accent),
             Button::Cancel => (Icon::Cross, p.icon),
         };
         let cx = r.x as f32 + r.w as f32 / 2.0;
@@ -433,10 +419,28 @@ mod tests {
         crate::i18n::set_current(prev);
     }
 
-    /// 人工核对用：`cargo test bar_visual_dump -- --ignored --nocapture` 落一张悬停态 PNG，
-    /// 确认悬停底色是居中的正方形、浅 / 深主题下都能看出区别（几何断言看不出「太淡」）。
+    /// 手册使用的长截图状态条。
     #[test]
     #[ignore]
+    fn manual_scroll_preview() {
+        let mut bar = layout(0, 690, 0, 400, 1080, base());
+        bar.help = true;
+        let mut pm = Pixmap::new(bar.rect.w as u32, bar.rect.h as u32).unwrap();
+        render(
+            &mut pm,
+            &bar,
+            &State {
+                can_undo: true,
+                hint: Hint::None,
+                hover: None,
+            },
+            &crate::theme::LIGHT,
+        );
+        pm.save_png("target/longshot.png").unwrap();
+    }
+
+    #[test]
+    #[ignore = "visual dump"]
     fn bar_visual_dump() {
         let bar = layout(0, 600, 0, 400, 1080, base());
         for (name, palette) in [
