@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! OUT-5 集成测试。白色合成帧与隐藏覆盖层，避免截取真实桌面或发送全局按键。
+
+use super::{Overlay, quicksave::WM_QUICK_SAVED, toolbar};
+use crate::pin::drop;
+use crate::settings::{Config, ExistingFile};
+use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+fn overlay(cfg: &Config, hwnd: HWND) -> Overlay {
+    let capture = crate::capture::CapturedScreen {
+        width: 1024,
+        height: 640,
+        origin_x: 0,
+        origin_y: 0,
+        rgba: vec![255; 1024 * 640 * 4],
+    };
+    let mut overlay = Overlay::new(capture, crate::app::capture_options(cfg)).unwrap();
+    overlay.hwnd = hwnd;
+    overlay.on_lbutton_down(100, 100);
+    overlay.on_mouse_move(500, 300);
+    assert!(overlay.bar.is_none());
+    overlay.on_lbutton_up();
+    overlay
+}
+
+fn finish(overlay: &mut Overlay, instance: HINSTANCE) {
+    assert!(overlay.quick.pending);
+    let mut msg = MSG::default();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !unsafe { PeekMessageW(&mut msg, Some(overlay.hwnd), WM_QUICK_SAVED, WM_QUICK_SAVED, PM_REMOVE) }.as_bool() {
+        assert!(std::time::Instant::now() < deadline, "missing save notification");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    overlay.on_quick_saved();
+    assert!(!overlay.cancelled && !overlay.quick.pending && !overlay.toast_visible());
+    drop::receive(instance, true);
+}
+
+fn rect(hwnd: HWND) -> RECT {
+    let mut r = RECT::default();
+    unsafe {
+        GetWindowRect(hwnd, &mut r).unwrap();
+        assert!(IsWindowVisible(hwnd).as_bool());
+        assert_ne!(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0, 0);
+        windows::Win32::Graphics::Gdi::UpdateWindow(hwnd).ok().unwrap();
+    }
+    r
+}
+
+#[test]
+#[ignore = "creates temporary topmost thumbnails on an interactive desktop"]
+fn drop_capture_and_edited_save() {
+    let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }.unwrap().into();
+    let hwnd = Overlay::create_window(instance).unwrap();
+    let mut cfg = Config::default();
+    let dir = std::env::temp_dir().join(format!("snipdrop-flow-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    cfg.quick_save.dir = Some(dir.to_string_lossy().into_owned());
+    cfg.quick_save.name = Some("capture".into());
+    cfg.quick_save.on_exist = ExistingFile::Overwrite;
+    cfg.window_snap = false;
+    cfg.color_picker = false;
+    let normal = overlay(&cfg, hwnd);
+    assert!(normal.bar.is_some() && !normal.quick.pending);
+    cfg.drop.enabled = true;
+    let mut instant = overlay(&cfg, hwnd);
+    assert!(instant.bar.is_none());
+    finish(&mut instant, instance);
+    cfg.drop.edit = true;
+    cfg.drop.percent = 50.;
+    let mut edit = overlay(&cfg, hwnd);
+    assert!(edit.bar.is_some() && !edit.quick.pending);
+    edit.apply_action(toolbar::Action::Tool(crate::editor::Tool::Rect));
+    edit.on_lbutton_down(150, 150);
+    edit.on_mouse_move(270, 230);
+    edit.on_lbutton_up();
+    assert!(!edit.doc.is_empty());
+    edit.apply_action(toolbar::Action::Save);
+    finish(&mut edit, instance);
+    let visible = drop::visible_for_test();
+    assert_eq!(visible.len(), 2);
+    let a = rect(visible[0].0);
+    let b = rect(visible[1].0);
+    let work = crate::app::work_area_at(0, 0);
+    assert_eq!(
+        (a.left, a.top, a.right - a.left, a.bottom - a.top),
+        (work.left, work.top, 80, 40)
+    );
+    assert_eq!(
+        (b.left, b.top, b.right - b.left, b.bottom - b.top),
+        (a.right, a.top, 200, 100)
+    );
+    assert_ne!(visible[0].1, visible[1].1);
+    for (i, (_, file)) in visible.iter().enumerate() {
+        let img = tiny_skia::Pixmap::load_png(file).unwrap();
+        assert_eq!((img.width(), img.height()), (400, 200));
+        assert_eq!(img.data().iter().any(|&c| c != 255), i == 1);
+    }
+    unsafe {
+        DestroyWindow(visible[0].0).unwrap();
+    }
+    assert_eq!(rect(visible[1].0).left, work.left);
+    drop::dismiss_all();
+    assert!(drop::visible_for_test().is_empty());
+    for (_, file) in visible {
+        std::fs::remove_file(file).unwrap();
+    }
+    std::fs::remove_dir(dir).unwrap();
+    unsafe {
+        DestroyWindow(hwnd).unwrap();
+    }
+}

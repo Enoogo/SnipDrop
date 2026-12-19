@@ -1,0 +1,27 @@
+// 资源脚本：应用清单（DPI 感知）与程序图标。
+1 24 "app.manifest"
+1 ICON "assets/icons/app.ico"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "SnipDrop"
+            VALUE "FileVersion", "1.0.0"
+            VALUE "InternalName", "snipdrop"
+            VALUE "OriginalFilename", "SnipDrop.exe"
+            VALUE "ProductName", "SnipDrop"
+            VALUE "ProductVersion", "1.0.0"
+            VALUE "Comments", "Based on AirSnip 1.2.1, GPL-3.0-only"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
