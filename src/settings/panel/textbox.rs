@@ -118,8 +118,8 @@ fn current(panel: &Panel, id: RowId, editing: bool) -> String {
         RowId::DropEnlargeEdge => (d.enlarge_edge.to_string(), " px"),
         RowId::DropRadius => (d.radius.to_string(), " px"),
         RowId::DropRepulsion => (d.repulsion.to_string(), " px"),
-        RowId::DropDwellRadius => (d.dwell_radius.to_string(), " px"),
-        RowId::DropDwellTime => (d.dwell_ms.to_string(), " ms"),
+        RowId::DropSpeed => (d.speed_px_s.to_string(), " px/s"),
+        RowId::DropSlowTime => (d.slow_ms.to_string(), " ms"),
         _ => return super::savepage::file_name(panel),
     };
     if editing { value } else { value + unit }

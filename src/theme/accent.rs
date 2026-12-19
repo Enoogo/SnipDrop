@@ -14,6 +14,7 @@ const TONES: [[u32; 5]; 8] = [
     [0xa13d2b, 0xffdad2, 0xffb4a5, 0x812717, 0x601404],
     [0x954069, 0xffd8e7, 0xffafd1, 0x782850, 0x5b1039],
 ];
+pub const DEFAULT_ACCENT: u8 = 1;
 pub const COUNT: usize = TONES.len();
 fn rgb(v: u32) -> [u8; 4] {
     [(v >> 16) as u8, (v >> 8) as u8, v as u8, 255]
@@ -45,7 +46,7 @@ fn palette_pair([a, b, c, d, e]: [u32; 5]) -> [Palette; 2] {
 }
 pub fn colors(theme: Theme, index: u8) -> &'static Palette {
     static PALETTES: OnceLock<[[Palette; 2]; COUNT]> = OnceLock::new();
-    if index == 0 || index as usize >= COUNT {
+    if index == DEFAULT_ACCENT || index as usize >= COUNT {
         return super::palette(theme);
     }
     &PALETTES.get_or_init(|| TONES.map(palette_pair))[index as usize][usize::from(theme == Theme::Dark)]
@@ -53,7 +54,7 @@ pub fn colors(theme: Theme, index: u8) -> &'static Palette {
 pub fn configured(cfg: &Config) -> &'static Palette {
     colors(resolve(cfg.theme), cfg.accent)
 }
-static MENU: RwLock<(ThemeSetting, u8)> = RwLock::new((ThemeSetting::Follow, 0));
+static MENU: RwLock<(ThemeSetting, u8)> = RwLock::new((ThemeSetting::Follow, DEFAULT_ACCENT));
 pub fn set_menu_theme(cfg: &Config) {
     *MENU.write().unwrap_or_else(|e| e.into_inner()) = (cfg.theme, cfg.accent);
 }

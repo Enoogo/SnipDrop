@@ -2,16 +2,15 @@
 //! 「工具栏」页专用绘制（EDT-16，issue #143）：组头三态勾选框。
 //! 从 `draw` 拆出，保证单文件不超过 300 行。
 
-use crate::render::{
-    icon::{self, Icon},
-    text as dwrite,
-};
+use crate::render::icon::{self, Icon};
 use crate::settings::GroupState;
 use tiny_skia::Pixmap;
 
 use super::Panel;
-use super::controls::RowId;
+use super::controls::{Item, Layout, Row, RowId, Section, toolbar_layout as list};
 use super::draw::draw_text;
+use super::reorder;
+use crate::overlay::shape::rounded_rect;
 
 /// 组头（EDT-16）：组名（小一号的次要色）+ 右侧三态勾选框。
 /// 勾选框表达「全显 / 部分可见 / 全隐」，整行可点（点一下就批量切换）。
@@ -32,30 +31,15 @@ pub(super) fn draw_group(pixmap: &mut Pixmap, panel: &Panel, row: &super::contro
         ly,
         row.label,
         size,
-        p.text_dim,
+        p.accent,
     );
 
-    let width = dwrite::measure(row.label, &dwrite::FontSpec::new(size)).0;
-    let start = (row.rect.x + row.label_pad) as f32 + width + 40. * s;
-    if let Some(line) = tiny_skia::Rect::from_xywh(
-        start,
-        (row.rect.y + row.rect.h / 2) as f32,
-        (row.rect.x + row.rect.w) as f32 - start,
-        s.max(1.),
-    ) {
-        pixmap.fill_rect(
-            line,
-            &crate::overlay::shape::paint_of(p.divider),
-            tiny_skia::Transform::identity(),
-            None,
-        );
-    }
     let glyph = match state {
         GroupState::None => Icon::Empty,
         GroupState::All => Icon::Checked,
         GroupState::Partial => Icon::Partial,
     };
-    let x = (row.rect.x + row.label_pad) as f32 + width + 18. * s;
+    let x = (row.control.x + row.control.w / 2) as f32;
     icon::draw(
         pixmap,
         glyph,
@@ -77,7 +61,7 @@ pub(super) fn leading(pm: &mut Pixmap, panel: &Panel, row: &super::controls::Row
     };
     let s = panel.scale;
     let p = panel.palette;
-    let cx = row.rect.x as f32 + 18. * s;
+    let cx = row.rect.x as f32 + 56. * s;
     let cy = (row.rect.y + row.rect.h / 2) as f32;
     let glyph = match slot {
         S::Move => Icon::Move,
@@ -125,4 +109,62 @@ pub(super) fn leading(pm: &mut Pixmap, panel: &Panel, row: &super::controls::Row
             p.text_dim
         },
     );
+}
+
+pub(super) fn handle(pm: &mut Pixmap, panel: &Panel, row: &Row) {
+    let (s, p) = (panel.scale, panel.palette);
+    let active = panel.reorder.source() == Some(row.id);
+    if active || row.kind == super::controls::RowKind::Group {
+        rounded_rect(
+            pm,
+            row.rect,
+            12. * s,
+            if active { p.accent_soft } else { p.container },
+            None,
+        );
+    }
+    // Material Symbols 的 drag_indicator 已由 Drop 导航项引入。
+    icon::draw(
+        pm,
+        Icon::Drop,
+        row.rect.x as f32 + list::HANDLE * s / 2.,
+        (row.rect.y + row.rect.h / 2) as f32,
+        24. * s,
+        if active { p.accent } else { p.text_dim },
+    );
+}
+
+pub(super) fn draw_list(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
+    if panel.section != Section::Toolbar {
+        return;
+    }
+    let (s, p) = (panel.scale, panel.palette);
+    let (track, thumb) = reorder::scrollbar(panel);
+    rounded_rect(pm, track, 3. * s, p.container, None);
+    rounded_rect(pm, thumb, 3. * s, p.border, None);
+    let hint = crate::i18n::SettingsKey::ToolbarDragHint.text();
+    let w = crate::render::text::measure(hint, &crate::render::text::FontSpec::new(15. * s)).0;
+    draw_text(
+        pm,
+        panel.content_w() as f32 - 38. * s - w,
+        26. * s,
+        hint,
+        15. * s,
+        p.text_dim,
+    );
+    if let Some((target, after)) = panel.reorder.marker(&panel.config.toolbar) {
+        for it in &layout.items {
+            if let Item::Row(row) = it
+                && row.id == target
+            {
+                let mut line = row.rect;
+                if after {
+                    line.y += line.h;
+                }
+                line.h = (3. * s).round() as i32;
+                line.y -= line.h / 2;
+                rounded_rect(pm, line, s, p.accent, None);
+            }
+        }
+    }
 }

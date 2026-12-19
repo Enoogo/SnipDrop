@@ -1,10 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs>
-    <linearGradient id="mint" x1="0" y1="0" x2="0.8" y2="1">
-      <stop stop-color="#86edac"/><stop offset="1" stop-color="#18b890"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#mint)" d="M37 2H91Q126 2 126 37V91Q126 126 91 126H37Q2 126 2 91V37Q2 2 37 2Z"/>
-  <path fill="#073e39" d="M16 49V31Q16 27 20 27H60V42H31V48C31 54 36 56 45 58C72 64 68 101 39 101H16L22 86H40C51 86 52 75 40 73C24 70 16 64 16 49Z"/>
-  <path fill="#f8fff1" fill-rule="evenodd" d="M68 27H77C99 27 112 40 112 63V97Q112 101 108 101H61L67 86H97V62C97 51 92 44 82 42V80H68Z"/>
+  <path fill="#000000" d="M37 2H91Q126 2 126 37V91Q126 126 91 126H37Q2 126 2 91V37Q2 2 37 2Z"/>
+  <path fill="#E10600" d="M16 49V31Q16 27 20 27H60V42H31V48C31 54 36 56 45 58C72 64 68 101 39 101H16L22 86H40C51 86 52 75 40 73C24 70 16 64 16 49Z"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M68 27H77C99 27 112 40 112 63V97Q112 101 108 101H61L67 86H97V62C97 51 92 44 82 42V80H68Z"/>
 </svg>

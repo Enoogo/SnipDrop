@@ -33,28 +33,11 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
         h: layout.height - 2 * margin,
     };
     rounded_rect(pixmap, body, 24. * s, p.bg, None);
-    icon::logo(pixmap, 19. * s, 16. * s, 35. * s);
-    draw_text(pixmap, 58. * s, 21. * s, "SnipDrop", 21. * s, p.text);
     if let Some(bar) = layout.tab_bar {
         rounded_rect(pixmap, bar, 22. * s, p.container, None);
     }
-    if panel.section == Section::Drop {
-        let x = nav + (16. * s) as i32;
-        let top = (super::controls::CONTENT_HEADER_H as f32 * s) as i32;
-        let h = (45. * s) as i32;
-        let w = panel.content_w() - x - (16. * s) as i32;
-        rounded_rect(pixmap, SelRect { x, y: top, w, h }, 16. * s, p.container, None);
-        for row in [2, 4, 6, 9] {
-            if let Some(line) = tiny_skia::Rect::from_xywh(x as f32, (top + row * h) as f32, w as f32, s.max(1.)) {
-                pixmap.fill_rect(
-                    line,
-                    &crate::overlay::shape::paint_of(p.divider),
-                    Transform::identity(),
-                    None,
-                );
-            }
-        }
-    }
+    super::drop_page::background(pixmap, panel, layout);
+    super::about::draw(pixmap, panel);
     let mut nav_idx = 0usize;
     let mut row_idx = 0usize;
     for item in &layout.items {
@@ -71,6 +54,7 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
         }
     }
     draw_content_header(pixmap, panel);
+    super::toolbar_page::draw_list(pixmap, panel, layout);
     super::appearance::draw(pixmap, panel);
     super::drop_page::draw(pixmap, panel, layout);
     super::info::draw(pixmap, panel, layout);
@@ -82,7 +66,7 @@ fn draw_nav_item(pixmap: &mut Pixmap, panel: &Panel, sec: Section, idx: usize) {
     let p = panel.palette;
     let s = panel.scale;
     let h = (super::controls::NAV_H as f32 * s) as i32;
-    let cy = (idx as i32 + 1) * h + h / 2;
+    let cy = (8. * s) as i32 + idx as i32 * h + h / 2;
     let x = (12. * s) as i32;
     let rect = SelRect {
         x,
@@ -108,6 +92,7 @@ fn draw_nav_item(pixmap: &mut Pixmap, panel: &Panel, sec: Section, idx: usize) {
         Section::Appearance => Icon::Theme,
         Section::Save => Icon::Storage,
         Section::Drop => Icon::Drop,
+        Section::About => Icon::Info,
     };
     icon::draw(pixmap, glyph, 36. * s, cy as f32, 26. * s, color);
     draw_text(pixmap, 58. * s, cy as f32 - 9.6 * s, sec.title(), 16. * s, color);
@@ -163,9 +148,11 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     let hovered = panel.hover == Some(idx);
     // 悬停底色：圆角矩形，比内容外扩 `HOVER_PAD`，四周留出余量（不再紧贴控件）。
     // 按钮行不高亮整行（否则是一条长条），改由按钮自身高亮（见 `link::draw_button`）；
-    // 「关于」行亦然——整行只有一个「我要反馈」按钮可点。
     if hovered && !matches!(row.kind, RowKind::Button) && !super::drop_page::disabled(panel, row.id) {
         rounded_rect(pixmap, row.hover, (6.0 * s) as f32, p.row_hover, None);
+    }
+    if let RowId::Toolbar(_) | RowId::ToolbarGroup(_) = row.id {
+        super::toolbar_page::handle(pixmap, panel, row);
     }
     if let RowId::Toolbar(slot) = row.id {
         super::toolbar_page::leading(pixmap, panel, row, slot);
@@ -186,20 +173,26 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     }
     let size = 16.0 * s;
     let lx = row.rect.x as f32 + row.label_pad as f32;
-    // 支持项目块与组头的标签由各自的绘制函数负责，此处不重复绘制
+    // 组头的标签由各自的绘制函数负责，此处不重复绘制
     if !matches!(row.kind, RowKind::Group) {
         // 快捷键单元格（ADR 0041）：标签左、键帽右并排，垂直居中
         let ly = row.rect.y as f32 + (row.rect.h as f32 - size * 1.2) / 2.0;
-        // 开关行文案跟状态走（ADR 0036）：关闭态写默认行为，开启态写被打开的那个行为，
-        // 否则用户看不出「开」到底是哪个含义。
-        let label = toggle_label(row.id, &panel.config).unwrap_or(row.label);
-        draw_text(pixmap, lx, ly, label, size, p.text);
+        draw_text(pixmap, lx, ly, row.label, size, p.text);
+        if row.id == RowId::DoubleClick {
+            draw_text(
+                pixmap,
+                (row.control.x + row.control.w) as f32 + 9. * s,
+                ly,
+                K::DoubleSuffix.text(),
+                size,
+                p.text,
+            );
+        }
     }
     match row.kind {
         RowKind::Toggle => super::widgets::draw_toggle(pixmap, panel, row),
         RowKind::Group => super::toolbar_page::draw_group(pixmap, panel, row, hovered),
         RowKind::KeyCap => super::keycap::draw(pixmap, panel, row, hovered),
-        RowKind::Radio => super::widgets::draw_radio(pixmap, panel, row),
         RowKind::Readonly => super::widgets::draw_readonly(pixmap, panel, row),
         RowKind::Button => super::link::draw_button(pixmap, panel, row, hovered),
         // OUT-2 / ADR 0041：路径模板输入框、格式 / 同名下拉、预览行
@@ -208,49 +201,8 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     }
 }
 
-/// 开关行的标签随状态变化（ADR 0036）：两行开关的「开」和「关」各是一种具体行为，
-/// 只写一半（如固定写「…·贴到屏幕」）用户不知道关掉是什么意思。
-/// 返回 `None` 表示该行文案是静态的（用 `Row::label`）。
-pub(super) fn toggle_label(id: RowId, cfg: &crate::settings::Config) -> Option<&'static str> {
-    match id {
-        RowId::DoubleClick => Some(match cfg.double_click_action {
-            crate::settings::DoubleClickAction::Pin => K::GeneralDoubleClickPin.text(),
-            crate::settings::DoubleClickAction::Copy => K::GeneralDoubleClickCopy.text(),
-        }),
-        _ => None,
-    }
-}
-
 /// 经 DirectWrite 栅格化文本（位置为左上角物理像素）；其他绘制模块共用。
 pub(super) fn draw_text(pixmap: &mut Pixmap, x: f32, y: f32, text: &str, size: f32, color: [u8; 4]) {
     let spec = dwrite::FontSpec::new(size);
     dwrite::draw(pixmap, Point::new(x, y), text, &spec, color, Transform::identity());
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::settings::{Config, DoubleClickAction};
-
-    /// ADR 0036：行内开关的文案必须跟状态走——关闭态写默认行为、开启态写被打开的那个行为，
-    /// 否则用户只能看到一半含义（「·贴到屏幕」关掉是什么？）。
-    #[test]
-    fn toggle_labels_follow_state() {
-        let mut cfg = Config::default();
-        assert_eq!(toggle_label(RowId::DoubleClick, &cfg), Some("双击选区空白·复制截图"));
-        cfg.double_click_action = DoubleClickAction::Pin;
-        assert_eq!(toggle_label(RowId::DoubleClick, &cfg), Some("双击选区空白·贴到屏幕"));
-
-        // 其余行（开机自启 / 连按两次退出 / 工具栏元素 / 窗口吸附 …）保持静态文案：
-        // 窗口吸附只有一个含义（开 = 吸、关 = 不吸），不像「贴图位置」那样两端各是一种行为
-        for id in [
-            RowId::Autostart,
-            RowId::ConfirmCancel,
-            RowId::DropEnabled,
-            RowId::DropEdit,
-            RowId::WindowSnap,
-        ] {
-            assert_eq!(toggle_label(id, &Config::default()), None, "{id:?} 不应有动态文案");
-        }
-    }
 }

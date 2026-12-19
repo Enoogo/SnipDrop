@@ -92,6 +92,53 @@ fn hotkey_tabs_text_is_visible() {
     }
 }
 
+#[test]
+#[ignore = "uses mouse capture on a hidden test window"]
+fn toolbar_pointer_capture_scroll_reorder_and_cancel() {
+    use super::{controls::toolbar_layout as list, reorder, window};
+    use crate::settings::{ToolbarGroup as G, ToolbarSlot as S};
+    use windows::Win32::{System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*};
+    let mut panel = Panel::for_test(Section::Toolbar, crate::theme::Theme::Light);
+    let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
+    panel.hwnd = window::create_window(instance, &mut panel).unwrap();
+    let scale = panel.scale;
+    let handle = (225. * scale) as i32;
+    let coords = |x: i32, i: i32| {
+        ((list::top(scale) + list::row_h(scale) * i + list::row_h(scale) / 2) as isize) << 16 | x as isize
+    };
+    let down = |p: &mut Panel, i| assert!(reorder::message(p, WM_LBUTTONDOWN, 0, coords(handle, i)));
+    let up = |p: &mut Panel, i| assert!(reorder::message(p, WM_LBUTTONUP, 0, coords(handle, i)));
+    assert!(!reorder::message(
+        &mut panel,
+        WM_LBUTTONDOWN,
+        0,
+        coords((320. * scale) as i32, 1)
+    ));
+    down(&mut panel, 1);
+    reorder::message(&mut panel, WM_MOUSEMOVE, 0, coords(handle, 4));
+    reorder::message(&mut panel, WM_KEYDOWN, 0x1b, 0);
+    assert!(!panel.config_dirty);
+    down(&mut panel, 1);
+    up(&mut panel, 3);
+    assert_eq!(panel.config.toolbar.slots(G::Tools)[2], S::Move);
+    assert!(panel.config_dirty);
+    down(&mut panel, 0);
+    for _ in 0..8 {
+        reorder::message(&mut panel, WM_MOUSEWHEEL, (-120i16 as u16 as usize) << 16, 0);
+    }
+    up(&mut panel, 10);
+    assert_eq!(panel.config.toolbar.groups()[4], G::Tools);
+    assert!(panel.config.toolbar.hidden.is_empty());
+    let (track, thumb) = reorder::scrollbar(&panel);
+    let pos = |y| ((y as isize) << 16) | track.x as isize;
+    assert!(reorder::message(&mut panel, WM_LBUTTONDOWN, 0, pos(thumb.y + 5)));
+    assert!(reorder::message(&mut panel, WM_LBUTTONUP, 0, pos(track.y)));
+    assert_eq!(panel.reorder.offset, 0);
+    unsafe {
+        DestroyWindow(panel.hwnd).unwrap();
+    }
+}
+
 /// 回归：快捷键行「标签左、键帽右」两边都必须有墨迹（标签没画 / 键帽文字没画都要红）。
 #[test]
 fn keycap_cells_paint_label_and_caps() {
@@ -322,8 +369,8 @@ fn drop_fields_edit_independently() {
         DropEnabled,
         DropRounded,
         DropRadius,
-        DropDwellRadius,
-        DropDwellTime,
+        DropSpeed,
+        DropSlowTime,
         DropKeep,
         DropShadow,
         DropCorner,
@@ -373,7 +420,7 @@ fn drop_fields_edit_independently() {
     let d = p.config.drop;
     assert!(d.enlarge && !d.animate_close);
     assert_eq!((d.min_edge, d.enlarge_edge), (80, 180));
-    assert_eq!((d.radius, d.dwell_radius, d.dwell_ms), (15, 24, 750));
+    assert_eq!((d.radius, d.speed_px_s, d.slow_ms), (15, 0, 750));
     assert_eq!(d.percent, 30.);
     assert_eq!(d.repulsion, 17);
     assert!(d.keep_files && d.shadow && d.rounded && d.vertical_first);
@@ -394,12 +441,12 @@ fn localized_panel_previews() {
                 p.config.drop.rounded = true;
                 p.config.quick_save.dir = Some(r"D:\SnipDrop\Temp".into());
                 if section == Section::Appearance {
-                    p.config.accent = 0;
-                    p.palette = crate::theme::colors(crate::theme::Theme::Dark, 0);
+                    p.config.accent = crate::theme::DEFAULT_ACCENT;
+                    p.palette = crate::theme::colors(crate::theme::Theme::Dark, p.config.accent);
                     p.config.theme = crate::settings::ThemeSetting::Dark;
                 }
                 if section == Section::General {
-                    p.open_select = Some(super::controls::RowId::PinLocation);
+                    p.open_select = Some(super::controls::RowId::DoubleClick);
                 }
                 if section == Section::Drop {
                     let (pm, _) = paint(&p);
@@ -416,4 +463,55 @@ fn localized_panel_previews() {
         }
     }
     i18n::set_current(prev);
+}
+
+#[test]
+fn theme_and_double_click_change_from_dropdown() {
+    use super::controls::RowId;
+    use crate::settings::{DoubleClickAction, ThemeSetting};
+    for (sec, id) in [
+        (Section::General, RowId::DoubleClick),
+        (Section::Appearance, RowId::Theme),
+    ] {
+        let mut p = Panel::for_test(sec, crate::theme::Theme::Light);
+        let layout = p.layout();
+        let row = layout
+            .items
+            .iter()
+            .find_map(|it| match it {
+                Item::Row(r) if r.id == id => Some(r),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(row.kind, RowKind::Select);
+        if id == RowId::DoubleClick {
+            assert!(row.control.x + row.control.w < row.rect.x + row.rect.w - 120);
+        }
+        for i in [1, 0, 2] {
+            p.on_click(row.control.x + row.control.w - 8, row.rect.y + 20);
+            assert_eq!(p.open_select, Some(id));
+            let list = super::savepage::list_rect(&p, &layout, id).unwrap();
+            p.on_click(list.x + 12, list.y + 14 + i * 30);
+            assert!(p.open_select.is_none());
+            if id == RowId::Theme {
+                assert_eq!(
+                    p.config.theme,
+                    [ThemeSetting::Follow, ThemeSetting::Dark, ThemeSetting::Light][i as usize]
+                );
+            } else {
+                assert_eq!(
+                    p.config.double_click_action,
+                    if i == 1 {
+                        DoubleClickAction::Pin
+                    } else {
+                        DoubleClickAction::Copy
+                    }
+                );
+                if i == 0 {
+                    break;
+                }
+            }
+            assert!(p.config_dirty);
+        }
+    }
 }

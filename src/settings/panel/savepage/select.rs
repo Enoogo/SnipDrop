@@ -10,7 +10,9 @@ use crate::i18n::{self, LangPref, SettingsKey as K};
 use crate::overlay::geometry::SelRect;
 use crate::overlay::shape::rounded_rect;
 use crate::render::text as dwrite;
-use crate::settings::{Corner, ExistingFile, SaveFormat};
+use crate::settings::{Corner, DoubleClickAction, ExistingFile, SaveFormat, ThemeSetting};
+const THEMES: [ThemeSetting; 3] = [ThemeSetting::Follow, ThemeSetting::Dark, ThemeSetting::Light];
+const ACTIONS: [DoubleClickAction; 2] = [DoubleClickAction::Copy, DoubleClickAction::Pin];
 
 use super::super::Panel;
 use super::super::controls::{CONTENT_HEADER_H, Item, Layout, PAD, Row, RowId, W};
@@ -20,6 +22,8 @@ use super::super::draw::draw_text;
 use crate::settings::{PinPosition, UiScale};
 pub(super) fn select_options(id: RowId) -> Vec<&'static str> {
     match id {
+        RowId::Theme => vec![K::ThemeFollowSystem.text(), K::ThemeDark.text(), K::ThemeLight.text()],
+        RowId::DoubleClick => vec![K::GeneralDoubleClickCopy.text(), K::GeneralDoubleClickPin.text()],
         RowId::PinLocation => vec![K::GeneralPinOriginal.text(), K::GeneralPinCenter.text()],
         RowId::UiScale => UiScale::ALL.iter().map(|m| m.title()).collect(),
         RowId::QuickFormat => SaveFormat::ALL.iter().map(|f| f.title()).collect(),
@@ -45,6 +49,11 @@ fn lang_label(pref: LangPref) -> &'static str {
 /// 当前选中的下标。
 pub(super) fn select_index(panel: &Panel, id: RowId) -> usize {
     match id {
+        RowId::Theme => THEMES.iter().position(|t| *t == panel.config.theme).unwrap_or_default(),
+        RowId::DoubleClick => ACTIONS
+            .iter()
+            .position(|a| *a == panel.config.double_click_action)
+            .unwrap_or_default(),
         RowId::PinLocation => usize::from(panel.config.pin_position == PinPosition::Center),
         RowId::UiScale => UiScale::ALL
             .iter()
@@ -79,6 +88,8 @@ pub(super) fn select_value(panel: &Panel, id: RowId) -> &'static str {
 /// 写回选中项（并标记待应用）。
 pub(super) fn apply_option(panel: &mut Panel, id: RowId, index: usize) {
     match id {
+        RowId::Theme if index < THEMES.len() => panel.set_theme(THEMES[index]),
+        RowId::DoubleClick if index < ACTIONS.len() => panel.config.double_click_action = ACTIONS[index],
         RowId::PinLocation if index < 2 => {
             panel.config.pin_position = if index == 0 {
                 PinPosition::Original
@@ -126,7 +137,11 @@ pub(super) fn pill_rect(panel: &Panel, row: &Row, value: &str) -> SelRect {
     let size = 15.0 * s;
     let text = value;
     let (tw, _) = dwrite::measure(text, &dwrite::FontSpec::new(size));
-    let bw = ((tw + 52.0 * s) as i32).min(row.control.w);
+    let bw = if row.id == RowId::DoubleClick {
+        row.control.w
+    } else {
+        ((tw + 52.0 * s) as i32).min(row.control.w)
+    };
     let bh = ((36.0 * s) as i32).min(row.control.h);
     SelRect {
         x: row.control.x + row.control.w - bw,
@@ -139,7 +154,7 @@ pub(super) fn pill_rect(panel: &Panel, row: &Row, value: &str) -> SelRect {
 /// 展开列表的外框：右对齐到胶囊、默认贴其下方；下方塞不下就翻到上方，最后钳回面板内。
 pub(in crate::settings::panel) fn list_rect(panel: &Panel, layout: &Layout, id: RowId) -> Option<SelRect> {
     let row = find_row(layout, id)?;
-    let pill = pill_rect(panel, &row, select_value(panel, id));
+    let pill = pill_rect(panel, row, select_value(panel, id));
     let s = panel.scale;
     let opts = select_options(id);
     let spec = dwrite::FontSpec::new(15.0 * s);
@@ -190,18 +205,8 @@ pub(in crate::settings::panel) fn on_list_click(panel: &mut Panel, x: i32, y: i3
     let Some(id) = panel.open_select else {
         return false;
     };
-    let layout = panel.layout();
-    if let Some(list) = list_rect(panel, &layout, id) {
-        let inside = x >= list.x && x < list.x + list.w && y >= list.y && y < list.y + list.h;
-        if inside {
-            let n = select_options(id).len();
-            if let Some(i) = (0..n).find(|i| {
-                let r = item_rect(list, *i, panel.scale);
-                x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
-            }) {
-                apply_option(panel, id, i);
-            }
-        }
+    if let Some(i) = list_hover_at(panel, &panel.layout(), x, y) {
+        apply_option(panel, id, i);
     }
     panel.open_select = None;
     panel.select_hover = None;
@@ -209,18 +214,9 @@ pub(in crate::settings::panel) fn on_list_click(panel: &mut Panel, x: i32, y: i3
 }
 
 /// 在布局里按 ID 取行的几何（`Row` 非 `Clone`，只复制几何字段）。
-fn find_row(layout: &Layout, id: RowId) -> Option<Row> {
+fn find_row(layout: &Layout, id: RowId) -> Option<&Row> {
     layout.items.iter().find_map(|it| match it {
-        Item::Row(r) if r.id == id => Some(Row {
-            id: r.id,
-            kind: r.kind,
-            label: r.label,
-            label_pad: r.label_pad,
-            hover: r.hover,
-            rect: r.rect,
-            control: r.control,
-            clear: r.clear,
-        }),
+        Item::Row(r) if r.id == id => Some(r),
         _ => None,
     })
 }

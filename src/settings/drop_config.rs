@@ -41,10 +41,10 @@ pub struct DropConfig {
     pub repulsion: u16,
     pub corner: Corner,
     pub vertical_first: bool,
+    /// 0 要求鼠标完全静止。
+    pub speed_px_s: u16,
     #[serde(deserialize_with = "positive")]
-    pub dwell_radius: u16,
-    #[serde(deserialize_with = "positive")]
-    pub dwell_ms: u16,
+    pub slow_ms: u16,
 }
 
 impl Default for DropConfig {
@@ -69,8 +69,8 @@ impl Default for DropConfig {
             repulsion: 8,
             corner: Corner::TopLeft,
             vertical_first: false,
-            dwell_radius: 3,
-            dwell_ms: 300,
+            speed_px_s: 0,
+            slow_ms: 300,
         }
     }
 }
@@ -112,10 +112,12 @@ mod tests {
         assert!(config.drop.instant() && !config.drop.edit);
         assert_eq!(config.drop.percent, 30.);
         assert!(!config.drop.keep_files && config.drop.shadow && config.drop.rounded);
-        assert_eq!((config.drop.dwell_radius, config.drop.dwell_ms), (3, 300));
+        assert_eq!((config.drop.speed_px_s, config.drop.slow_ms), (0, 300));
         assert!(config.drop.animate_close && config.drop.enlarge);
         assert_eq!((config.drop.min_edge, config.drop.enlarge_edge), (120, 160));
-        let legacy: Config = toml::from_str("[drop]\nenabled = false\nenlarge = false").unwrap();
+        let legacy: Config =
+            toml::from_str("[drop]\nenabled = false\nenlarge = false\ndwell_radius = 9\ndwell_ms = 765").unwrap();
+        assert_eq!((legacy.drop.speed_px_s, legacy.drop.slow_ms), (0, 300));
         assert!(!legacy.drop.enabled && !legacy.drop.enlarge);
         assert!(legacy.drop.wheel_zoom && legacy.drop.click_menu && legacy.drop.menu_arrange && legacy.drop.menu_edit);
         assert_eq!(legacy.hotkey.copy_drop_key, super::super::UNBOUND);
@@ -135,8 +137,8 @@ mod tests {
         config.drop.radius = 15;
         config.drop.corner = Corner::BottomRight;
         config.drop.vertical_first = true;
-        config.drop.dwell_ms = 800;
-        config.drop.dwell_radius = 6;
+        config.drop.slow_ms = 800;
+        config.drop.speed_px_s = 6;
         assert!(config.drop.instant());
         config.drop.edit = true;
         config.drop.percent = 37.5;

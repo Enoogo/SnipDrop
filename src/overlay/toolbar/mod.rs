@@ -360,6 +360,40 @@ mod tests {
         ToolbarConfig::default()
     }
 
+    #[test]
+    fn saved_order_controls_the_real_buttons_and_hit_testing() {
+        use crate::settings::{ToolbarGroup as G, ToolbarSlot as S};
+        let mut cfg = all();
+        cfg.move_group(G::File, G::Tools);
+        cfg.move_slot(S::Save, S::Copy);
+        let bar = layout(sel(100, 100, 400, 300), 1920, 1080, &cfg, false, base());
+        for (i, want) in [Action::Save, Action::Copy, Action::QuickSave, Action::Move]
+            .into_iter()
+            .enumerate()
+        {
+            let (r, a) = bar.hits[i];
+            assert_eq!(a, want);
+            assert_eq!(bar.hit(r.x + r.w / 2, r.y + r.h / 2), Some(want));
+        }
+    }
+
+    #[test]
+    fn reorder_text_row_moves_controls_and_their_hit_boxes_together() {
+        use crate::settings::ToolbarSlot as S;
+        let mut cfg = all();
+        let layout_for = |cfg: &ToolbarConfig| layout(sel(100, 100, 400, 300), 1920, 1080, cfg, true, base());
+        cfg.move_slot(S::TextRow, S::Fill);
+        let left = layout_for(&cfg).second.unwrap().x;
+        cfg.move_slot(S::TextRow, S::Redo);
+        let bar = layout_for(&cfg);
+        let row = bar.second.unwrap();
+        assert!(row.x > left && row.x + row.w <= bar.rect.x + bar.rect.w);
+        for (r, a) in bar.hits.iter().filter(|(r, _)| r.y >= row.y) {
+            assert!(r.x >= row.x && r.x + r.w <= row.x + row.w);
+            assert_eq!(bar.hit(r.x + r.w / 2, r.y + r.h / 2), Some(*a));
+        }
+    }
+
     /// EDT-20：序号格子只有右下角小三角是形态下拉，其余区域仍是「选中序号工具」。
     /// 格子不因此加宽（第一行宽度不变，窄屏适配不受影响）。
     #[test]

@@ -1,183 +1,78 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 「工具栏」页的行布局（EDT-16 / I18N-4，issue #151 / ADR 0047）：五组 + 多列排布、
-//! **列数由量宽决定**、行高按可用高度收缩。
-//!
-//! 从 `sections` 拆出：那边同时管各页行清单与本页几何，加 i18n 的自适应逻辑后越界。
-//! 拆的边界是「本页自己算几何」与「哪一页有哪些行」。
+//! EDT-16 工具栏配置页。滚动单位为完整一行，绘制和点击共用可见行。
+use super::{CONTENT_HEADER_H, H, Item, Layout, NAV_W, PAD, RowId, RowKind, Section, W, mk_toggle_cell};
+use crate::settings::{ToolbarConfig, ToolbarGroup, ToolbarSlot};
 
-use crate::settings::{ToolbarGroup, ToolbarSlot};
+pub(in crate::settings::panel) const VISIBLE: usize = 11;
+pub(in crate::settings::panel) const HANDLE: f32 = 36.;
+pub(in crate::settings::panel) fn max_scroll() -> usize {
+    (ToolbarSlot::all().count() + ToolbarGroup::ALL.len()).saturating_sub(VISIBLE)
+}
+pub(in crate::settings::panel) fn top(s: f32) -> i32 {
+    (CONTENT_HEADER_H as f32 * s) as i32
+}
+pub(in crate::settings::panel) fn row_h(s: f32) -> i32 {
+    (45. * s).round() as i32
+}
 
-use super::{
-    CELL_PAD, CONTENT_HEADER_H, GRID_GAP, GROUP_H, H, Item, NAV_W, PAD, ROW_H, RowId, RowKind, TOGGLE_W, W,
-    mk_row_tall, mk_toggle_cell,
-};
+pub(in crate::settings::panel) fn order(cfg: &ToolbarConfig) -> Vec<RowId> {
+    let mut out = Vec::new();
+    for group in cfg.groups() {
+        out.push(RowId::ToolbarGroup(group));
+        out.extend(cfg.slots(group).into_iter().map(RowId::Toolbar));
+    }
+    out
+}
 
-/// 「工具栏」页（EDT-16）：五组 + 组内元素多列紧凑排布。
-/// 面板没有滚动条，五组 + 组内元素必须落在固定高内。
-/// 行数增加时按可用高度等比调整。
-pub(super) fn toolbar_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
-    let w = (W as f32 * s) as i32;
-    let nav_w = (NAV_W as f32 * s) as i32;
-    let pad = (PAD as f32 * s) as i32;
-    let gap = (GRID_GAP as f32 * s) as i32;
-    let group_h = (GROUP_H as f32 * s) as i32;
-    let (left, right) = (nav_w + pad, w - pad);
-    let cols = toolbar_columns(crate::i18n::current(), s, right - left) as i32;
-    let row_h = toolbar_row_h(s, cols);
-    for g in ToolbarGroup::ALL {
-        let head = mk_row_tall(RowId::ToolbarGroup(g), RowKind::Group, g.title(), y, s, group_h);
-        items.push(Item::Row(head));
-        y += group_h;
-        let cell_w = (right - left - gap * (cols - 1)) / cols;
-        for (i, slot) in g.slots().iter().enumerate() {
-            let (col, line) = (i as i32 % cols, i as i32 / cols);
-            let x = left + col * (cell_w + gap);
-            let mut cell = mk_toggle_cell(
-                RowId::Toolbar(*slot),
-                slot.label(),
-                x,
-                y + line * row_h,
-                cell_w,
-                row_h,
-                s,
-            );
-            cell.label_pad += (34. * s) as i32;
-            cell.hover = cell.rect;
-            items.push(Item::Row(cell));
+pub(super) fn toolbar_rows(s: f32, cfg: &ToolbarConfig, offset: usize, items: &mut Vec<Item>) {
+    let x = ((NAV_W + PAD) as f32 * s) as i32;
+    let w = ((W - PAD - 8) as f32 * s) as i32 - x;
+    let h = row_h(s);
+    for (i, id) in order(cfg).into_iter().skip(offset).take(VISIBLE).enumerate() {
+        let (label, inset) = match id {
+            RowId::ToolbarGroup(g) => (g.title(), 42.),
+            RowId::Toolbar(slot) => (slot.label(), 80.),
+            _ => unreachable!(),
+        };
+        let mut row = mk_toggle_cell(id, label, x, top(s) + i as i32 * h, w, h, s);
+        if matches!(id, RowId::ToolbarGroup(_)) {
+            row.kind = RowKind::Group;
         }
-        y += g.slots().len().div_ceil(cols as usize) as i32 * row_h;
+        row.label_pad = (inset * s) as i32;
+        row.hover = row.rect;
+        items.push(Item::Row(row));
     }
 }
 
-/// 工具栏页列数：由「最长标签 + 左右内距 + 开关胶囊」在固定内容宽里量宽决定，上限
-/// `ToolbarGroup::MAX_COLUMNS`（5）。中文得 5 列，英文自动降到 4 列。
-/// **不写 `if lang`**：新加一门语言不用改这里（issue #151 R2 / ADR 0047）。
-/// `width` 是内容区可用宽（已扣导航栏与左右边距）。
-pub(super) fn toolbar_columns(lang: crate::i18n::Lang, s: f32, width: i32) -> usize {
-    // 缓存：面板每次重绘会调好几次 `layout()`（绘制 / 命中各自一份），而算列数要量宽
-    // 24 个标签（每次 `CreateTextLayout` 几十微秒）。语言 / 缩放 / 可用宽都是稳定键，
-    // 照键缓存即可，不需要失效逻辑。
-    type Key = (crate::i18n::Lang, i32, i32);
-    static CACHE: std::sync::Mutex<Option<(Key, usize)>> = std::sync::Mutex::new(None);
-    let key: Key = (lang, (s * 1000.0) as i32, width);
-    if let Ok(guard) = CACHE.lock()
-        && let Some((cached_key, cols)) = *guard
-        && cached_key == key
-    {
-        return cols;
+pub(in crate::settings::panel) fn layout(s: f32, cfg: &ToolbarConfig, offset: usize) -> Layout {
+    let mut items = Section::ALL.into_iter().map(Item::Nav).collect();
+    toolbar_rows(s, cfg, offset, &mut items);
+    Layout {
+        items,
+        height: (H as f32 * s) as i32,
+        tab_bar: None,
     }
-    let cols = compute_columns(lang, s, width);
-    if let Ok(mut guard) = CACHE.lock() {
-        *guard = Some((key, cols));
-    }
-    cols
-}
-
-fn compute_columns(lang: crate::i18n::Lang, s: f32, width: i32) -> usize {
-    let gap = (GRID_GAP as f32 * s) as i32;
-    let cellpad = (CELL_PAD as f32 * s) as i32;
-    let toggle = (TOGGLE_W as f32 * s) as i32;
-    // 单元格里标签可用的宽 = cell_w - 2*CELL_PAD - TOGGLE_W
-    let spec =
-        crate::render::text::FontSpec::from_parts(&std::sync::Arc::from(lang.ui_family()), 16.0 * s, false, false);
-    let need = ToolbarSlot::all()
-        .map(|slot| crate::render::text::measure(slot.label_in(lang), &spec).0 as i32)
-        .max()
-        .unwrap_or(0);
-    for cols in (2..=ToolbarGroup::MAX_COLUMNS).rev() {
-        let cell_w = (width - gap * (cols as i32 - 1)) / cols as i32;
-        if need + 2 * cellpad + toggle + (34. * s) as i32 <= cell_w {
-            return cols;
-        }
-    }
-    2
-}
-
-/// 工具栏页行高：装得下所有行，同时给页脚提示留出位置（`hint_sits_below_last_row` 守门）。
-/// 上限仍是 `ROW_H`：列数少时不要把行拉高，否则五组看起来疏密不均。
-fn toolbar_row_h(s: f32, cols: i32) -> i32 {
-    let groups = ToolbarGroup::ALL.len() as i32;
-    let rows: i32 = ToolbarGroup::ALL
-        .iter()
-        .map(|g| (g.slots().len() as i32 + cols - 1) / cols)
-        .sum();
-    let full_h = (ROW_H as f32 * s) as i32;
-    if rows == 0 {
-        return full_h;
-    }
-    // 下方保留 30px 留白。
-    let avail = (H - CONTENT_HEADER_H as i32 - GROUP_H * groups - 30) as f32 * s;
-    ((avail / rows as f32) as i32).clamp((32.0 * s) as i32, full_h)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::Lang;
-    use crate::render::text::{self, FontSpec};
-    use std::sync::Arc;
-
-    fn label_spec(lang: Lang, s: f32) -> FontSpec {
-        FontSpec::from_parts(&Arc::from(lang.ui_family()), 16.0 * s, false, false)
-    }
-
-    /// 工具栏页列数：中文 5 列（与引入 i18n 前一致），英文自动降到 4 列。
-    /// 这条是「加语言不改代码」的实测锚点 —— 掉到 3 列说明文案变长了，
-    /// 去缩短标签，而不是继续降列数（3 列会把页高顶爆）。
     #[test]
-    fn toolbar_columns_follow_label_width() {
-        let width = W - NAV_W - PAD * 2;
-        assert_eq!(toolbar_columns(Lang::ZhHans, 1.0, width), 3, "中文三列显示工具图标");
-        assert_eq!(toolbar_columns(Lang::En, 1.0, width), 3, "英文三列显示工具图标");
-    }
-
-    /// 两种语言 × 四档缩放：每格的「标签 + 开关」都装得进单元格（不靠省略号掩盖溢出）。
-    #[test]
-    fn toolbar_cells_fit_label_and_toggle() {
-        for lang in Lang::ALL {
-            for s in [1.0f32, 1.25, 1.5, 2.0] {
-                let w = (W as f32 * s) as i32;
-                let gap = (GRID_GAP as f32 * s) as i32;
-                let cellpad = (CELL_PAD as f32 * s) as i32;
-                let toggle = (TOGGLE_W as f32 * s) as i32;
-                let width = w - (NAV_W as f32 * s) as i32 - 2 * (PAD as f32 * s) as i32;
-                let cols = toolbar_columns(lang, s, width);
-                let cell_w = (width - gap * (cols as i32 - 1)) / cols as i32;
-                let spec = label_spec(lang, s);
-                for slot in ToolbarSlot::all() {
-                    let label = slot.label_in(lang);
-                    let (lw, _) = text::measure(label, &spec);
-                    assert!(
-                        lw as i32 + 2 * cellpad + toggle + (34. * s) as i32 <= cell_w,
-                        "{lang:?} @{s}x：标签「{label}」量宽 {lw} 放不进单元格 \
-                         （cell_w {cell_w}，标签区 {}）",
-                        cell_w - 2 * cellpad - toggle
-                    );
+    fn full_list_is_reachable_at_every_dpi() {
+        let cfg = ToolbarConfig::default();
+        let ids = order(&cfg);
+        for s in [1., 1.25, 1.5, 1.75, 2.] {
+            for offset in 0..=max_scroll() {
+                let l = layout(s, &cfg, offset);
+                let mut rows = 0;
+                for item in &l.items {
+                    let Item::Row(r) = item else { continue };
+                    assert_eq!(r.id, ids[offset + rows]);
+                    assert_eq!(r.rect.y, top(s) + row_h(s) * rows as i32);
+                    assert!(r.rect.y + r.rect.h < l.height);
+                    rows += 1;
                 }
-            }
-        }
-    }
-
-    /// 行高收缩后整页仍在 H 以内，且页脚提示不会被最后一排压住。
-    #[test]
-    fn toolbar_page_fits_height_for_every_language() {
-        for lang in Lang::ALL {
-            for s in [1.0f32, 1.25, 1.5, 2.0] {
-                let width = (W as f32 * s) as i32 - (NAV_W as f32 * s) as i32 - 2 * (PAD as f32 * s) as i32;
-                let cols = toolbar_columns(lang, s, width) as i32;
-                let rows: i32 = ToolbarGroup::ALL
-                    .iter()
-                    .map(|g| (g.slots().len() as i32 + cols - 1) / cols)
-                    .sum();
-                let row_h = toolbar_row_h(s, cols);
-                let bottom = (CONTENT_HEADER_H as f32 * s) as i32
-                    + (GROUP_H as f32 * s) as i32 * ToolbarGroup::ALL.len() as i32
-                    + rows * row_h;
-                let hint_y = (H as f32 * s) as i32 - (26.0 * s) as i32;
-                assert!(
-                    bottom as f32 + 4.0 * s <= hint_y as f32,
-                    "{lang:?} @{s}x：内容底 {bottom} 压到页脚提示 {hint_y}（{rows} 行 × {row_h}）"
-                );
+                assert_eq!(rows, VISIBLE);
             }
         }
     }

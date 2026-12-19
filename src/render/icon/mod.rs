@@ -124,23 +124,12 @@ pub fn logo(pm: &mut Pixmap, x: f32, y: f32, side: f32) {
     let tr = Transform::from_translate(x, y).pre_scale(side / 128., side / 128.);
     for (i, (path, rule)) in glyph.paths.iter().enumerate() {
         let mut paint = Paint::default();
-        if i == 0 {
-            paint.shader = tiny_skia::LinearGradient::new(
-                tiny_skia::Point::from_xy(2., 2.),
-                tiny_skia::Point::from_xy(101., 126.),
-                vec![
-                    tiny_skia::GradientStop::new(0., tiny_skia::Color::from_rgba8(134, 237, 172, 255)),
-                    tiny_skia::GradientStop::new(1., tiny_skia::Color::from_rgba8(24, 184, 144, 255)),
-                ],
-                tiny_skia::SpreadMode::Pad,
-                Transform::identity(),
-            )
-            .unwrap();
-        } else if i == 2 {
-            paint.set_color_rgba8(248, 255, 241, 255);
-        } else {
-            paint.set_color_rgba8(7, 62, 57, 255);
-        }
+        let [r, g, b] = match i {
+            0 => [0, 0, 0],
+            1 => [0xE1, 0x06, 0x00],
+            _ => [255, 255, 255],
+        };
+        paint.set_color_rgba8(r, g, b, 255);
         pm.fill_path(path, &paint, *rule, tr, None);
     }
 }

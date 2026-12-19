@@ -4,7 +4,7 @@
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK};
 
 use crate::app::message_box;
-use crate::settings::{GroupState, ThemeSetting};
+use crate::settings::GroupState;
 
 use super::Panel;
 use crate::settings::panel::controls::RowId;
@@ -20,29 +20,6 @@ impl Panel {
                 self.config_dirty = true;
             }
             RowId::Autostart => self.toggle_autostart(),
-            RowId::ThemeFollow => {
-                self.end_capture();
-                self.set_theme(ThemeSetting::Follow);
-            }
-            RowId::ThemeLight => {
-                self.end_capture();
-                self.set_theme(ThemeSetting::Light);
-            }
-            RowId::ThemeDark => {
-                self.end_capture();
-                self.set_theme(ThemeSetting::Dark);
-            }
-            // 界面缩放（CAP-5）：改工作副本 + 立即按新倍率重排面板（ADR 0016），
-            // 选完当场就能看到效果（调用方随后 fit_window + 重绘）
-            RowId::DoubleClick => {
-                self.end_capture();
-                self.config.double_click_action = match self.config.double_click_action {
-                    crate::settings::DoubleClickAction::Copy => crate::settings::DoubleClickAction::Pin,
-                    crate::settings::DoubleClickAction::Pin => crate::settings::DoubleClickAction::Copy,
-                };
-                self.config_dirty = true;
-            }
-            // 窗口吸附（CAP-6 / ADR 0037，issue #62）：下次截图生效（与双击动作、贴图位置同一写回路径）
             RowId::WindowSnap => {
                 self.end_capture();
                 self.config.window_snap = !self.config.window_snap;
@@ -108,8 +85,8 @@ impl Panel {
             | RowId::DropMinEdge
             | RowId::DropEnlargeEdge
             | RowId::DropRadius
-            | RowId::DropDwellRadius
-            | RowId::DropDwellTime
+            | RowId::DropSpeed
+            | RowId::DropSlowTime
             | RowId::DropRepulsion => {
                 crate::settings::panel::textbox::begin(self, id);
             }

@@ -915,7 +915,7 @@ mod tests {
             style: Style::new([255, 255, 255, 255], 2.0),
         };
         let mut pm = Pixmap::new(400, 300).unwrap();
-        pm.fill(tiny_skia::Color::from_rgba8(0, 0, 0, 255));
+        // 在透明底上按覆盖率检查裁切，纯黑色的图标背景也属于水印内容。
         draw(&mut pm, &obj, Transform::identity());
         let w = pm.width() as i32;
         let outside = pm
@@ -925,7 +925,7 @@ mod tests {
             .filter(|(i, p)| {
                 let (x, y) = (*i as i32 % w, *i as i32 / w);
                 let in_box = (100..=300).contains(&x) && (100..=180).contains(&y);
-                p.red() > 40 && !in_box
+                p.alpha() > 40 && !in_box
             })
             .count();
         assert!(outside > 0, "deg={deg}: 旋转后的内容应伸出未旋转的框（被框边裁掉了）");
@@ -935,7 +935,7 @@ mod tests {
         let mut y0 = f32::INFINITY;
         let mut y1 = f32::NEG_INFINITY;
         for (i, p) in pm.pixels().iter().enumerate() {
-            if p.red() <= 40 {
+            if p.alpha() <= 40 {
                 continue;
             }
             let (x, y) = (i as f32 % w as f32, i as f32 / w as f32);

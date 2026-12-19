@@ -112,13 +112,17 @@ pub fn layout_ex(
     let mut dividers: Vec<i32> = Vec::new();
     // 按组排布：组内元素全被隐藏时整组消失，组分隔线也随之消失（不留空档）
     let mut groups_drawn = 0usize;
-    for group in ToolbarGroup::ALL {
+    let mut text_anchor = 0;
+    for group in shown.vis.groups() {
         let mut first_x = None;
-        for slot in group.slots() {
-            if !shown.draws(*slot) {
+        for slot in shown.vis.slots(group) {
+            if !shown.draws(slot) {
                 continue;
             }
-            let Some((action, w, h)) = item_of(*slot, ui) else {
+            if slot == ToolbarSlot::TextRow {
+                text_anchor = c.x - pad;
+            }
+            let Some((action, w, h)) = item_of(slot, ui) else {
                 continue;
             };
             if first_x.is_none() {
@@ -237,8 +241,16 @@ pub fn layout_ex(
         w: w1,
         h: if row1_empty { 0 } else { row_h },
     };
+    // 文本/水印仍占独立一行。用户调整编辑组或组序后，让第二行随其在主行中的相对位置移动。
+    let reordered =
+        !shown.vis.group_order.is_empty() || shown.vis.slot_order.iter().any(|key| key == ToolbarSlot::TextRow.key());
+    let dx2 = if reordered && w1 > w2 && text_row {
+        (w1 - w2) * text_anchor.clamp(0, w1) / w1
+    } else {
+        0
+    };
     let second = text_row.then(|| SelRect {
-        x,
+        x: x + dx2,
         y: y + dy2,
         w: w2,
         h: h2,
@@ -247,7 +259,7 @@ pub fn layout_ex(
 
     // 相对坐标 → 屏幕坐标
     let offset = |r: SelRect, dy: i32| SelRect {
-        x: r.x + x,
+        x: r.x + x + if dy > 0 { dx2 } else { 0 },
         y: r.y + y + dy,
         w: r.w,
         h: r.h,

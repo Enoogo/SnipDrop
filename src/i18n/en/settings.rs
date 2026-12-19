@@ -21,7 +21,16 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         PinLocation => "Pinned image position",
         ScaleLabel => "UI scale",
         AccentLabel => "Theme color",
-        AccentPreview => "Toolbar preview",
+        NavAbout => "About",
+        ThemeLabel => "Theme",
+        DoublePrefix => "Double-click to",
+        DoubleSuffix => "the selection",
+        DropCaptureTitle => "Capture and size",
+        DropLookTitle => "Appearance",
+        DropPlaceTitle => "Placement and drag",
+        DropActionTitle => "Mouse and menu",
+        AboutCopyright => "Copyright © 2026 Enoogo",
+        ToolbarDragHint => "Drag a handle to reorder tools or groups",
         DropEnabled => "Enable Drop",
         DropEdit => "Edit after capture",
         DropMinEdge => "Minimum long edge",
@@ -50,14 +59,14 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         BottomRight => "Bottom right",
         RowsFirst => "Fill rows first",
         ColumnsFirst => "Fill columns first",
-        DropDwellRadius => "Hover radius",
-        DropDwellTime => "Hover time",
+        DropSpeed => "Speed threshold",
+        DropSlowTime => "Low-speed duration",
         KeyClearDrop => "Clear all thumbnails",
         DropDeleteFailed => "These files may have changed or may be in use. SnipDrop left them in place.",
         LogHelp => "You can delete these logs at any time. They don’t contain passwords.",
         DirHelp => "Click the path to choose a different folder.",
-        DropDwellHelp => {
-            "Hold the pointer within this radius until the hover time has passed. Release to drop the file."
+        DropSpeedHelp => {
+            "Keep the pointer at or below this speed for the set time before releasing to drop a file. At 0 px/s, stop moving. Faster movement restarts the timer."
         }
         DropSaveHint => "Drop uses your Save settings and keeps the image at its original size.",
         DropMoveHint => "Drag to reposition a thumbnail. Press Esc to cancel.",
@@ -71,8 +80,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GeneralLanguage => "Language",
         GeneralPinOriginal => "Original capture position",
         GeneralPinCenter => "Center of screen",
-        GeneralDoubleClickCopy => "Double-click to copy the selection",
-        GeneralDoubleClickPin => "Double-click to pin the selection",
+        GeneralDoubleClickCopy => "copy",
+        GeneralDoubleClickPin => "pin",
         GeneralWindowSnap => "Snap to windows",
         GeneralControlSnap => "Snap to controls",
         GeneralKeyHints => "Show shortcut help",
@@ -115,7 +124,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotSave => "Save",
         SlotQuickSave => "Quick save",
         ToolbarFooterHint => {
-            "Press Enter to copy even if the button is hidden. You can set a shortcut for saving under Shortcuts."
+            "Drag the six dots to reorder a group or move a tool within its group. Use the switches to show or hide tools. Shortcuts still work when hidden."
         }
 
         KeyTabCapture => "Capture",
@@ -216,7 +225,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         UpdateInstalling => "Installing\u{2026}",
         UpdateRetry => "Retry",
 
-        WindowTitle => "SnipDrop Settings",
+        WindowTitle => "Settings",
         WindowClassFailed => "Failed to register the settings window class",
         WindowCreateFailed => "Failed to create the settings window: {e}",
         AutostartFailed => {

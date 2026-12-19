@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 设置窗口创建与尺寸校正：窗口类注册（含 exe 图标）、客户区按 DPI 计算、
+//! 设置窗口创建与尺寸校正：窗口类注册、客户区按 DPI 计算、
 //! 上屏 DIB 重建。窗口过程见 `super::wndproc`，交互见 `interact`。
 
 use tiny_skia::Pixmap;
@@ -9,7 +9,6 @@ use windows::Win32::Graphics::Gdi::{BitBlt, GetDC, ReleaseDC, SRCCOPY};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 
-use crate::app::icon_resource;
 use crate::i18n::SettingsKey as K;
 use crate::overlay::surface::{convert_rgba_to_bgra, create_dib_surface};
 use crate::overlay::ui::Ui;
@@ -42,25 +41,13 @@ pub(super) fn clamp_into(work: RECT, x: i32, y: i32, w: i32, h: i32) -> (i32, i3
 /// 创建设置窗口：初始按 scale=1 粗建，创建后按真实 DPI 校正。
 pub(super) fn create_window(hinstance: HINSTANCE, panel: &mut Panel) -> Result<HWND, String> {
     unsafe {
-        // 标题栏图标取自 exe 资源（app.ico）；不设则显示系统默认图标
-        let icon = LoadIconW(Some(hinstance), icon_resource()).unwrap_or_default();
-        let icon_sm = LoadImageW(
-            Some(hinstance),
-            icon_resource(),
-            IMAGE_ICON,
-            GetSystemMetrics(SM_CXSMICON),
-            GetSystemMetrics(SM_CYSMICON),
-            LR_DEFAULTCOLOR,
-        )
-        .map(|h| HICON(h.0))
-        .unwrap_or(icon);
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(super::wndproc),
             hInstance: hinstance,
-            hIcon: icon,
-            hIconSm: icon_sm,
+            hIcon: Default::default(),
+            hIconSm: Default::default(),
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
             hbrBackground: Default::default(),
             lpszMenuName: PCWSTR::null(),
@@ -83,7 +70,7 @@ pub(super) fn create_window(hinstance: HINSTANCE, panel: &mut Panel) -> Result<H
             right: cw,
             bottom: ch,
         };
-        let _ = AdjustWindowRectEx(&mut rect, STYLE, false, WINDOW_EX_STYLE(0));
+        let _ = AdjustWindowRectEx(&mut rect, STYLE, false, WS_EX_DLGMODALFRAME);
         let (sw, sh) = (rect.right - rect.left, rect.bottom - rect.top);
         // 居中到**光标所在那块屏**：托盘在副屏点开时，设置窗口也该出现在副屏
         let mut cursor = POINT::default();
@@ -93,7 +80,7 @@ pub(super) fn create_window(hinstance: HINSTANCE, panel: &mut Panel) -> Result<H
 
         let title: Vec<u16> = K::WindowTitle.text().encode_utf16().chain([0]).collect();
         let hwnd = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
+            WS_EX_DLGMODALFRAME,
             WINDOW_CLASS,
             PCWSTR(title.as_ptr()),
             STYLE,

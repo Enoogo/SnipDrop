@@ -25,7 +25,16 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         PinLocation => "贴图位置",
         ScaleLabel => "界面缩放",
         AccentLabel => "主题色",
-        AccentPreview => "工具栏预览",
+        NavAbout => "关于",
+        ThemeLabel => "主题",
+        DoublePrefix => "双击选区可",
+        DoubleSuffix => "截图",
+        DropCaptureTitle => "截图与尺寸",
+        DropLookTitle => "外观效果",
+        DropPlaceTitle => "排列与拖放",
+        DropActionTitle => "鼠标与菜单",
+        AboutCopyright => "版权所有 © 2026 Enoogo",
+        ToolbarDragHint => "拖动手柄调整组内工具或整组顺序",
         DropEnabled => "开启 Drop",
         DropEdit => "截图后显示编辑界面",
         DropMinEdge => "最小长边",
@@ -33,7 +42,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         DropEnlargeEdge => "放大至长边",
         DropAnimate => "收起动画",
         DropSizeHint => "按比例缩小后，长边至少达到设置值。原图更小则按原大小显示。设为 0 可取消下限。",
-        DropEnlargeHint => "仅当原图长边小于右侧目标时，才等比放大预览。两项尺寸设置从下一张截图生效。",
+        DropEnlargeHint => "仅当原图长边小于设定值时，才等比放大预览。两项尺寸设置从下一张截图生效。",
         DropScale => "缩略图比例",
         DropKeep => "收起或清空时保留快存文件",
         DropShadow => "显示阴影",
@@ -50,13 +59,15 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         BottomRight => "右下角",
         RowsFirst => "先横向，再纵向",
         ColumnsFirst => "先纵向，再横向",
-        DropDwellRadius => "鼠标停留半径",
-        DropDwellTime => "鼠标停留时间",
+        DropSpeed => "速度阈值",
+        DropSlowTime => "低速持续时间",
         KeyClearDrop => "清空缩略图",
         DropDeleteFailed => "无法删除以下快存文件，文件可能已更改或正在使用。",
         LogHelp => "日志不含密码，可随时删除。",
         DirHelp => "点击路径可以更换保存位置。",
-        DropDwellHelp => "在半径内停留超过设定时间再松手，才会尝试投放文件。",
+        DropSpeedHelp => {
+            "拖动时，速度连续不超过阈值达到指定时间后，松手即可投放文件。设为 0 px/s 时需保持静止，超速会重新计时。"
+        }
         DropSaveHint => "按「保存」页的设置快存截图，原图尺寸不变。",
         DropMoveHint => "直接拖动可移动缩略图。按 Esc 取消拖动。",
         DropDismissHint => "关闭时，右键、点击叉号或按快捷键清空都会删除相应的快存文件。",
@@ -67,8 +78,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         GeneralLanguage => "语言",
         GeneralPinOriginal => "截图原位置",
         GeneralPinCenter => "屏幕中央",
-        GeneralDoubleClickCopy => "双击选区空白·复制截图",
-        GeneralDoubleClickPin => "双击选区空白·贴到屏幕",
+        GeneralDoubleClickCopy => "复制",
+        GeneralDoubleClickPin => "置顶",
         GeneralWindowSnap => "窗口吸附",
         GeneralControlSnap => "控件级捕捉",
         GeneralKeyHints => "首屏快捷键提示",
@@ -110,7 +121,9 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         SlotCopy => "复制",
         SlotSave => "保存",
         SlotQuickSave => "快存",
-        ToolbarFooterHint => "隐藏按钮后，仍可按 Enter 复制，也可以在「快捷键」中设置保存键。",
+        ToolbarFooterHint => {
+            "拖动六点手柄可移动整组，或调整同一组内的工具顺序。开关控制工具是否显示，隐藏后仍可使用快捷键。"
+        }
 
         KeyTabCapture => "截图",
         KeyTabOutput => "输出",
@@ -206,7 +219,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         UpdateInstalling => "正在安装…",
         UpdateRetry => "重试",
 
-        WindowTitle => "SnipDrop 设置",
+        WindowTitle => "设置",
         WindowClassFailed => "设置窗口类注册失败",
         WindowCreateFailed => "创建设置窗口失败：{e}",
         AutostartFailed => {

@@ -9,7 +9,7 @@ mod keyrows;
 mod keys;
 mod layout;
 mod sections;
-mod toolbar_layout;
+pub(super) mod toolbar_layout;
 pub use keyrows::*;
 pub use keys::*;
 pub use layout::*;
@@ -28,17 +28,13 @@ pub const NAV_H: i32 = 64;
 pub const CONTENT_HEADER_H: i32 = 64;
 /// 内容行高度。
 pub const ROW_H: i32 = 48;
-/// 两列排布时的列间距（快捷键页与「工具栏」页，见 `layout`）。
+/// 快捷键页两列之间的距离。
 pub const GRID_GAP: i32 = 8;
 /// 单元格内容的水平内边距（多列排布：单元格比整行窄，内边距略小）。
 pub const CELLPAD: i32 = 16;
 /// 悬停高亮矩形相对内容外扩的距离（让高亮四周留出余量，不再紧贴控件）。
 pub const HOVER_PAD: i32 = 8;
-/// 「工具栏」页的组头行高度（比标准行矮，五组标题不占太多竖向空间）。
-/// ADR 0036 从 26 收到 24：工具组多了一个「移动」按钮（ 11 个 / 5 列 = 3 行），
-/// 页脚提示与最后一排开关之间的呼吸空间只剩 2px，靠这 10px 补回。
-pub const GROUP_H: i32 = 29;
-/// 「工具栏」页单元格的水平内边距（多列布局，比整行小）。
+/// 工具栏设置行的水平内边距。
 pub const CELL_PAD: i32 = 6;
 /// 开关胶囊宽度（绘制与命中共用，避免两处各写一份）。
 pub const TOGGLE_W: i32 = 52;
@@ -71,16 +67,18 @@ pub enum Section {
     Save,
     Appearance,
     Drop,
+    About,
 }
 
 impl Section {
-    pub const ALL: [Section; 6] = [
+    pub const ALL: [Section; 7] = [
         Section::General,
         Section::Toolbar,
         Section::Hotkeys,
         Section::Save,
         Section::Appearance,
         Section::Drop,
+        Section::About,
     ];
 
     pub fn title(self) -> &'static str {
@@ -91,6 +89,7 @@ impl Section {
             Section::Save => K::NavSave.text(),
             Section::Appearance => K::NavAppearance.text(),
             Section::Drop => K::NavDrop.text(),
+            Section::About => K::NavAbout.text(),
         }
     }
 }
@@ -146,7 +145,7 @@ pub enum RowId {
     ResetKeys,
     /// 贴图位置下拉菜单（M2b）。
     PinLocation,
-    /// 双击选区空白的动作（ADR 0036）：开 = 贴到屏幕，关 = 复制截图。
+    /// 双击选区空白的动作（EDT-17）。
     DoubleClick,
     /// 窗口吸附（CAP-6 / ADR 0037，issue #62）：默认开，关闭后行为与未实现本项时一致。
     WindowSnap,
@@ -159,12 +158,7 @@ pub enum RowId {
     /// 打开日志文件夹（SYS-9 / ADR 0046）：长截图日志常开，用户只需把文件取出来；
     /// 按钮行为复用 `output::quick::open_folder`。
     OpenLogFolder,
-    /// 主题：跟随系统。
-    ThemeFollow,
-    /// 主题：浅色。
-    ThemeLight,
-    /// 主题：深色。
-    ThemeDark,
+    Theme,
     /// 界面缩放（CAP-5）：自动（按显示器 DPI + 分辨率）。
     UiScale,
     DropWheel,
@@ -186,8 +180,8 @@ pub enum RowId {
     DropRepulsion,
     DropCorner,
     DropOrder,
-    DropDwellRadius,
-    DropDwellTime,
+    DropSpeed,
+    DropSlowTime,
     /// 快速保存后显示通知（OUT-2 / ADR 0041，默认开）。
     SaveNotify,
     /// 快速保存同时复制到剪贴板（OUT-2 / ADR 0041，默认关）。
@@ -207,7 +201,7 @@ pub enum RowId {
     SaveOpenFolder,
     /// 变量说明（展开浮层，列出所有可用变量）。
     VarHelp,
-    /// 工具栏元素显隐开关（EDT-16）：一个元素一行（多列排布）。
+    /// 工具栏元素显隐开关（EDT-16）：每个工具单独一行。
     Toolbar(ToolbarSlot),
     /// 工具栏组头（EDT-16）：整组全显 / 全隐，部分可见时半选。
     ToolbarGroup(ToolbarGroup),
@@ -222,8 +216,6 @@ pub enum RowKind {
     Group,
     /// 热键捕获按钮（点右侧区域进入捕获）。
     KeyCap,
-    /// 单选（整行可点）。
-    Radio,
     /// 只读：左侧标签 + 右侧说明文本。
     Readonly,
     /// 操作按钮，按按钮区域响应。
@@ -498,7 +490,8 @@ mod tests {
                     RowId::SaveOpenFolder,
                     RowId::VarHelp,
                 ],
-                Section::Appearance => vec![RowId::ThemeFollow, RowId::ThemeLight, RowId::ThemeDark, RowId::UiScale],
+                Section::Appearance => vec![RowId::Theme, RowId::UiScale],
+                Section::About => vec![],
                 Section::Drop => vec![
                     RowId::DropEnabled,
                     RowId::DropEdit,
@@ -511,14 +504,14 @@ mod tests {
                     RowId::DropAnimate,
                     RowId::DropRounded,
                     RowId::DropRadius,
-                    RowId::DropOverlap,
-                    RowId::DropRepulsion,
                     RowId::DropCorner,
                     RowId::DropOrder,
-                    RowId::DropDwellRadius,
-                    RowId::DropDwellTime,
-                    RowId::DropMenu,
+                    RowId::DropOverlap,
+                    RowId::DropRepulsion,
+                    RowId::DropSpeed,
+                    RowId::DropSlowTime,
                     RowId::DropWheel,
+                    RowId::DropMenu,
                     RowId::DropArrange,
                     RowId::DropMenuEdit,
                 ],
@@ -529,6 +522,7 @@ mod tests {
                         rows.push(RowId::ToolbarGroup(g));
                         rows.extend(g.slots().iter().map(|s| RowId::Toolbar(*s)));
                     }
+                    rows.truncate(toolbar_layout::VISIBLE);
                     rows
                 }
             };
@@ -609,18 +603,16 @@ mod tests {
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
             let spec = crate::render::text::FontSpec::new(16.0 * scale);
             let l = layout(Section::General, scale);
-            let mut avail = 0i32;
             for item in &l.items {
                 let Item::Row(r) = item else { continue };
                 let (lw, _) = crate::render::text::measure(r.label, &spec);
                 let w = r.control.x - (r.rect.x + r.label_pad);
                 assert!(lw <= w as f32, "@{scale}x「{}」宽 {lw}px，超过标签区 {w}px", r.label);
-                avail = w;
-            }
-            // 开关行文案随状态变（ADR 0036）：动态写法同样要放得下
-            for text in ["贴图位置·屏幕中间", "双击选区空白·贴到屏幕"] {
-                let (lw, _) = crate::render::text::measure(text, &spec);
-                assert!(lw <= avail as f32, "@{scale}x 动态文案「{text}」超过标签区 {avail}px");
+                if r.id == RowId::DoubleClick {
+                    let suffix = crate::render::text::measure(K::DoubleSuffix.text(), &spec).0;
+                    let end = (r.control.x + r.control.w) as f32 + 9. * scale + suffix;
+                    assert!(end <= (r.rect.x + r.rect.w) as f32);
+                }
             }
         }
     }
@@ -640,19 +632,22 @@ mod tests {
         assert!(scale.control.y > scale.rect.y);
     }
 
-    /// 「工具栏」页单元格必须容得下「标签 + 开关」（5 列很窄，标签太长会压到开关上）。
-    /// 用真实字体量宽，改标签或改列数时能当场报错；每档缩放都查（单元格宽是整除，
-    /// 余数随缩放变化，1.0 下放得下不等于 1.5 下也放得下）。
+    /// 每个缩放档位下，滚动列表中的每个工具名称和开关均应完整可见。
     #[test]
     fn toolbar_cells_fit_label_and_toggle() {
-        let total = crate::settings::ToolbarSlot::all().count();
+        let cfg = crate::settings::ToolbarConfig::default();
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
-            let l = layout(Section::Toolbar, scale);
-            let mut cells = 0;
-            for item in &l.items {
+            let mut items = Vec::new();
+            for offset in 0..=toolbar_layout::max_scroll() {
+                toolbar_layout::toolbar_rows(scale, &cfg, offset, &mut items);
+            }
+            let mut seen = Vec::new();
+            for item in &items {
                 let Item::Row(r) = item else { continue };
                 let RowId::Toolbar(slot) = r.id else { continue };
-                cells += 1;
+                if !seen.contains(&slot) {
+                    seen.push(slot);
+                }
                 let spec = crate::render::text::FontSpec::new(16.0 * scale);
                 let (label_w, _) = crate::render::text::measure(slot.label(), &spec);
                 let avail = (r.control.x - (r.rect.x + r.label_pad)) as f32;
@@ -667,7 +662,11 @@ mod tests {
                     slot.label()
                 );
             }
-            assert_eq!(cells, total, "@{scale}x 每个元素都应有开关单元格");
+            assert_eq!(
+                seen,
+                ToolbarSlot::all().collect::<Vec<_>>(),
+                "@{scale}x 每个元素都应有开关单元格"
+            );
         }
     }
 

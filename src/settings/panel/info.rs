@@ -48,7 +48,7 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
             RowId::DropMinEdge => K::DropSizeHint,
             RowId::DropEnlarge => K::DropEnlargeHint,
             RowId::DropKeep => K::DropDismissHint,
-            RowId::DropDwellRadius => K::DropDwellHelp,
+            RowId::DropSpeed => K::DropSpeedHelp,
             RowId::DropRepulsion => K::DropRepulsionHelp,
             _ => continue,
         };

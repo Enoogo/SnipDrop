@@ -4,10 +4,9 @@
 //! 这是**纯视觉**偏好，不是功能开关：隐藏不改变任何能力 —— 快捷键照旧生效、
 //! 输出行为照旧、标注照旧用上次的颜色。关键词是「隐藏 ≠ 禁用」（见 ADR 0033）。
 //!
-//! 因此配置只存**隐藏集合**且用稳定字符串键（`[toolbar] hidden = ["tool.ellipse"]`）：
-//! - 默认全可见，用户不动设置时界面与没有这个功能时完全一致；
-//! - 以后新增控件不进任何人的隐藏集合，就自动可见；
-//! - 不用枚举序号，工具重排也不会串位。
+//! 显隐和排序都采用稳定键，互相独立。
+
+mod order;
 
 use serde::{Deserialize, Serialize};
 
@@ -86,11 +85,6 @@ impl ToolbarGroup {
             ToolbarGroup::File => &FILE_SLOTS,
         }
     }
-
-    /// 设置面板每行排几个的上限。实际列数由 `sections::toolbar_columns` 按量宽算：
-    /// 中文 5 列，英文自动降到 4 列（issue #151 R6，ADR 0047）。
-    /// 写死列数会让英文标签撑破单元格（`Quick save` 75.7px vs 标签区 55px）。
-    pub const MAX_COLUMNS: usize = 3;
 }
 
 /// 工具栏里可单独隐藏的元素。
@@ -161,17 +155,11 @@ impl ToolbarSlot {
         }
     }
 
-    /// 设置面板行标签（短，工具栏页是多列布局；英文用更短的词，见 `i18n` 表注释）。
+    /// 设置面板行标签。
     pub fn label(self) -> &'static str {
         self.label_key().text()
     }
 
-    /// 指定语言的标签（布局量宽用：按语言验证放不放得下时不改全局语言）。
-    pub fn label_in(self, lang: crate::i18n::Lang) -> &'static str {
-        crate::i18n::text(lang, crate::i18n::Key::Settings(self.label_key()))
-    }
-
-    /// 行标签的文案键（`label` / `label_in` 的唯一来源）。
     fn label_key(self) -> K {
         match self {
             ToolbarSlot::Move => K::ToolMove,
@@ -195,13 +183,11 @@ impl ToolbarSlot {
             ToolbarSlot::Line => K::SlotLine,
             ToolbarSlot::Undo => K::SlotUndo,
             ToolbarSlot::Redo => K::SlotRedo,
-            // 第二行整行（字体族 / B / I / 字号）：多列布局里只能取短名，组头「编辑」提供上下文
             ToolbarSlot::TextRow => K::SlotTextRow,
             ToolbarSlot::Pin => K::SlotPin,
             ToolbarSlot::Longshot => K::SlotLongshot,
             ToolbarSlot::Copy => K::SlotCopy,
             ToolbarSlot::Save => K::SlotSave,
-            // 单元格只放得下短名，「快速保存」会撑破标签区（有量宽单测守门），故用「快存」
             ToolbarSlot::QuickSave => K::SlotQuickSave,
         }
     }
@@ -231,12 +217,14 @@ pub enum GroupState {
     None,
 }
 
-/// 工具栏可见性配置：只存隐藏集合，默认全可见（EDT-16）。
+/// 工具栏配置：默认全可见，顺序为空时沿用内置顺序（EDT-16）。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ToolbarConfig {
     /// 隐藏的元素键（`ToolbarSlot::key`）；空数组 = 全部可见。
     pub hidden: Vec<String>,
+    pub group_order: Vec<String>,
+    pub slot_order: Vec<String>,
 }
 
 impl ToolbarConfig {
@@ -278,7 +266,12 @@ impl ToolbarConfig {
 
     /// 第一个可见色块（开局回落用）；全隐藏时为 `None`。
     pub fn first_visible_color(&self) -> Option<usize> {
-        (0..SWATCH_COUNT).find(|i| self.visible(ToolbarSlot::Color(*i)))
+        self.slots(ToolbarGroup::Colors)
+            .into_iter()
+            .find_map(|slot| match slot {
+                ToolbarSlot::Color(i) if self.visible(slot) => Some(i),
+                _ => None,
+            })
     }
 
     /// 开局回落（R5）：当前色块被隐藏时落到第一个可见色块；

@@ -52,7 +52,8 @@ pub(super) fn menu(hwnd: HWND) {
         return;
     }
     super::close::hover(hwnd, false);
-    match popmenu::popup(hwnd, items, crate::theme::menu_theme()) {
+    let image = WINDOWS.with_borrow(|list| list.iter().find(|(id, _)| *id == hwnd).map(|(_, p)| p.placed));
+    match popmenu::popup_avoiding(hwnd, items, crate::theme::menu_theme(), image) {
         Some(41101) => arrange(),
         Some(41102) if live(hwnd) => super::super::request_edit(hwnd),
         _ => {}

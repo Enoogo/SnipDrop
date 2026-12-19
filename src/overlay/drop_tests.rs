@@ -154,7 +154,7 @@ fn manual_editor_preview() {
     };
     let source = Pixmap::load_png("Pictures/drop.png").unwrap();
     let mut canvas = Pixmap::new(1080, 650).unwrap();
-    canvas.fill(Color::from_rgba8(174, 214, 196, 255));
+    canvas.fill(Color::from_rgba8(184, 204, 242, 255));
     canvas.draw_pixmap(
         100,
         32,
@@ -175,7 +175,7 @@ fn manual_editor_preview() {
     o.on_lbutton_down(135, 86);
     o.on_mouse_move(969, 394);
     o.on_lbutton_up();
-    for (tool, x, y, a, b) in [(Tool::Rect, 302, 145, 622, 184), (Tool::Arrow, 645, 309, 606, 192)] {
+    for (tool, x, y, a, b) in [(Tool::Rect, 302, 171, 621, 209), (Tool::Arrow, 645, 326, 606, 213)] {
         o.apply_action(toolbar::Action::Tool(tool));
         o.on_lbutton_down(x, y);
         o.on_mouse_move(a, b);

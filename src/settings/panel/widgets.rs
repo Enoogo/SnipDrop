@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 面板右侧「控件」类自绘（M3 / EDT-16 / OUT-2）：开关胶囊、主题单选、只读说明文本。
+//! 面板右侧「控件」类自绘（M3 / EDT-16 / OUT-2）：开关胶囊和只读说明文本。
 //! 从 `draw` 拆出（ADR 0041 的保存页与子页签把那边撑过 300 行）：
 //! 那边只保留「整体构图 + 行分发」，具体控件怎么画在这里。
 
 use tiny_skia::Pixmap;
 
 use crate::overlay::geometry::SelRect;
-use crate::overlay::shape::{rounded_rect, rounded_rect_outline};
-use crate::settings::ThemeSetting;
+use crate::overlay::shape::rounded_rect;
 
 use super::Panel;
 use super::controls::{Row, RowId};
@@ -23,7 +22,6 @@ pub(super) fn toggle_on(panel: &Panel, id: RowId) -> Option<bool> {
         RowId::ConfirmCancel => panel.config.confirm_cancel,
         // 贴图位置（M2b）：开 = 屏幕中间，关 = 截图原位置
         // 双击选区空白（ADR 0036）：开 = 贴图，关 = 复制
-        RowId::DoubleClick => panel.config.double_click_action == crate::settings::DoubleClickAction::Pin,
         // 窗口吸附（CAP-6 / ADR 0037）：开 = 悬停预览窗口矩形，关 = 只有自由框选
         RowId::WindowSnap => panel.config.window_snap,
         // 控件级捕捉（ADR 0039）：开 = 在整窗上再下钻到 UIA 子控件
@@ -95,54 +93,9 @@ pub(super) fn draw_toggle(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         pixmap,
         knob,
         kd as f32 / 2.,
-        if on {
-            if panel.config.accent == 0 {
-                [0, 75, 53, 255]
-            } else {
-                p.on_accent
-            }
-        } else {
-            p.border
-        },
+        if on { p.on_accent } else { p.border },
         None,
     );
-}
-
-/// 主题单选：○ 外圈 + 选中时 ● 内圈。
-pub(super) fn draw_radio(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
-    let p = panel.palette;
-    let s = panel.scale;
-    let selected = match row.id {
-        RowId::ThemeFollow => panel.config.theme == ThemeSetting::Follow,
-        RowId::ThemeLight => panel.config.theme == ThemeSetting::Light,
-        RowId::ThemeDark => panel.config.theme == ThemeSetting::Dark,
-        // 界面缩放（CAP-5）：选项与行 ID 的映射集中在 `controls`
-        _ => false,
-    };
-    let c = &row.control;
-    let d = (20.0 * s) as i32;
-    let ring = SelRect {
-        x: c.x + c.w - d - (16. * s) as i32,
-        y: c.y + (c.h - d) / 2,
-        w: d,
-        h: d,
-    };
-    rounded_rect_outline(
-        pixmap,
-        ring,
-        (d / 2) as f32,
-        if selected { p.accent } else { p.text_dim },
-    );
-    if selected {
-        let inset = (d as f32 * 0.28) as i32;
-        let dot = SelRect {
-            x: ring.x + inset,
-            y: ring.y + inset,
-            w: d - inset * 2,
-            h: d - inset * 2,
-        };
-        rounded_rect(pixmap, dot, (dot.h / 2) as f32, p.accent, None);
-    }
 }
 
 /// 只读行：右侧说明文本。

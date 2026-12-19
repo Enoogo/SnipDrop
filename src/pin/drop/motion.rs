@@ -2,7 +2,9 @@
 //! 双阶段拖动（OUT-5 / ADR 0063）。仅拖动期间计时。达到条件后才创建文件数据对象。
 use super::{CONFIG, WINDOWS};
 use std::cell::Cell;
-use std::time::{Duration, Instant};
+#[cfg(test)]
+use std::time::Duration;
+use std::time::Instant;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -12,25 +14,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub(super) const TIMER: usize = 1;
 
-#[derive(Clone, Copy)]
-struct Dwell {
-    center: POINT,
-    since: Instant,
-    radius: u16,
-    delay: Duration,
-}
-
-impl Dwell {
-    fn ready(&mut self, pt: POINT, now: Instant) -> bool {
-        let dx = pt.x as f64 - self.center.x as f64;
-        let dy = pt.y as f64 - self.center.y as f64;
-        if dx * dx + dy * dy >= (self.radius as f64).powi(2) {
-            self.center = pt;
-            self.since = now;
-        }
-        now.duration_since(self.since) > self.delay
-    }
-}
+mod speed;
+use speed::SpeedGate;
 
 #[derive(Clone, Copy)]
 struct Motion {
@@ -38,7 +23,7 @@ struct Motion {
     start: POINT,
     origin: RECT,
     point: POINT,
-    dwell: Dwell,
+    gate: SpeedGate,
     ole: bool,
     cancel: bool,
     dismiss: Option<bool>,
@@ -91,18 +76,13 @@ pub(super) fn begin(hwnd: HWND, lp: LPARAM) {
     unsafe {
         let _ = GetCursorPos(&mut point);
     }
-    let dwell = Dwell {
-        center: point,
-        since: Instant::now(),
-        radius: cfg.dwell_radius,
-        delay: Duration::from_millis(cfg.dwell_ms.into()),
-    };
+    let gate = SpeedGate::new(point, Instant::now(), cfg.speed_px_s, cfg.slow_ms);
     DRAG.set(Some(Motion {
         hwnd,
         start,
         origin,
         point: start,
-        dwell,
+        gate,
         ole: false,
         cancel: false,
         dismiss: None,
@@ -134,7 +114,7 @@ fn follow(mut m: Motion, escape: bool) -> bool {
     }
     let changed = point != m.point;
     m.point = point;
-    let ready = m.dwell.ready(point, Instant::now());
+    let ready = m.gate.ready(point, Instant::now());
     DRAG.set(Some(m));
     if !changed {
         return ready;
@@ -225,7 +205,7 @@ pub(super) fn tick(hwnd: HWND) {
             unsafe {
                 let _ = SetCapture(hwnd);
             }
-            m.dwell.since = Instant::now();
+            m.gate.restart(m.point, Instant::now());
             DRAG.set(Some(m));
         }
         Ok(false) => finish(false),
@@ -273,7 +253,7 @@ mod tests {
 
     #[test]
     #[ignore = "invokes the OLE callback with a test window and synthetic button states"]
-    fn drop_source_rechecks_dwell_on_release_and_honors_escape() {
+    fn drop_source_rechecks_speed_on_release_and_honors_escape() {
         use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, S_OK};
         use windows::Win32::System::{
             LibraryLoader::GetModuleHandleW,
@@ -292,12 +272,7 @@ mod tests {
             start: point,
             origin: RECT::default(),
             point,
-            dwell: Dwell {
-                center: point,
-                since: Instant::now() - Duration::from_secs(2),
-                radius: u16::MAX,
-                delay: Duration::from_secs(1),
-            },
+            gate: SpeedGate::new(point, Instant::now() - Duration::from_secs(2), u16::MAX, 1000),
             ole: true,
             cancel: false,
             dismiss: None,
@@ -309,7 +284,15 @@ mod tests {
             assert_eq!(source.QueryContinueDrag(false, up), DRAGDROP_S_DROP);
             assert_eq!(source.QueryContinueDrag(true, MK_LBUTTON), DRAGDROP_S_CANCEL);
             assert!(DRAG.get().unwrap().cancel);
-            m.dwell.center.x += 100_000;
+            m.gate = SpeedGate::new(
+                POINT {
+                    x: point.x + 100_000,
+                    y: point.y,
+                },
+                Instant::now() - Duration::from_secs(2),
+                0,
+                1000,
+            );
             DRAG.set(Some(m));
             assert_eq!(source.QueryContinueDrag(false, up), DRAGDROP_S_CANCEL);
             assert!(!DRAG.get().unwrap().cancel);
@@ -318,26 +301,5 @@ mod tests {
             DRAG.take();
             DestroyWindow(hwnd).unwrap();
         }
-    }
-
-    #[test]
-    fn requires_continuous_time_strictly_inside_circle() {
-        let since = Instant::now();
-        let at = |ms| since + Duration::from_millis(ms);
-        let mut d = Dwell {
-            center: POINT { x: -10, y: 10 },
-            since,
-            radius: 5,
-            delay: Duration::from_millis(500),
-        };
-        let near = POINT { x: -8, y: 13 };
-        assert!(!d.ready(near, at(10)));
-        assert!(!d.ready(near, at(500)));
-        assert!(d.ready(near, at(501)));
-        let edge = POINT { x: -7, y: 14 };
-        assert!(!d.ready(edge, at(520)));
-        assert!(!d.ready(edge, at(900)));
-        assert!(d.ready(edge, at(1021)));
-        assert!(!d.ready(POINT { x: 100, y: 200 }, at(1030)));
     }
 }

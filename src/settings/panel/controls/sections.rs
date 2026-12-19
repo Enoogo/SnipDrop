@@ -6,7 +6,6 @@
 use crate::i18n::SettingsKey as K;
 use crate::overlay::geometry::SelRect;
 
-use super::toolbar_layout::toolbar_rows;
 use super::{
     CELLPAD, GRID_GAP, H, Item, KEY_ROW_H, KeyGroup, KeyRowSpec, NAV_W, PAD, ROW_H, RowId, RowKind, Section, TAB_H,
     TAB_PAD, W, mk_key_cell, mk_row, mk_row_wide, rows_of,
@@ -45,9 +44,6 @@ pub(super) fn section_rows(
             );
             // 界面语言（I18N-1 / ADR 0047）：一行真下拉，选项 = 跟随系统 + 两种语言。
             push(RowId::Lang, RowKind::Select, K::GeneralLanguage.text(), &mut y, items);
-            // 贴图位置与双击动作都是一行开关（ADR 0036）：行数不变，行高也没变，
-            // 但面板少一行就少 46px——之前“原位置 / 屏幕中间”占两行单选。
-            // 这两行的**显示文案随开关状态变**（`draw::toggle_label`），这里写默认（关）态的文字作兼底。
             push(
                 RowId::PinLocation,
                 RowKind::Select,
@@ -55,13 +51,16 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
-            push(
-                RowId::DoubleClick,
-                RowKind::Toggle,
-                K::GeneralDoubleClickCopy.text(),
-                &mut y,
-                items,
-            );
+            let label = K::DoublePrefix.text();
+            let mut row = mk_row(RowId::DoubleClick, RowKind::Select, label, y, s);
+            let spec = crate::render::text::FontSpec::new(16. * s);
+            row.control.x = row.rect.x
+                + row.label_pad
+                + crate::render::text::measure(label, &spec).0.ceil() as i32
+                + (9. * s) as i32;
+            row.control.w = (96. * s) as i32;
+            items.push(Item::Row(row));
+            y += (ROW_H as f32 * s) as i32;
             // 窗口吸附（CAP-6 / ADR 0037，issue #62）：单一布尔开关，文案不随状态变
             push(
                 RowId::WindowSnap,
@@ -106,81 +105,15 @@ pub(super) fn section_rows(
                 items,
             );
         }
-        Section::Toolbar => toolbar_rows(y, s, items),
+        Section::Toolbar => super::toolbar_layout::toolbar_rows(s, &Default::default(), 0, items),
         Section::Hotkeys => hotkey_rows(y0, s, group, bar, items),
         Section::Save => save_rows(y, s, items),
+        Section::About => {}
         Section::Appearance => {
-            push(
-                RowId::ThemeFollow,
-                RowKind::Radio,
-                K::ThemeFollowSystem.text(),
-                &mut y,
-                items,
-            );
-            push(RowId::ThemeLight, RowKind::Radio, K::ThemeLight.text(), &mut y, items);
-            push(RowId::ThemeDark, RowKind::Radio, K::ThemeDark.text(), &mut y, items);
+            push(RowId::Theme, RowKind::Select, K::ThemeLabel.text(), &mut y, items);
             push(RowId::UiScale, RowKind::Select, K::ScaleLabel.text(), &mut y, items);
         }
-        Section::Drop => {
-            let pad = (PAD as f32 * s) as i32;
-            let x = (NAV_W as f32 * s) as i32 + pad;
-            let width = (W as f32 * s) as i32 - pad - x;
-            let gap = (32. * s) as i32;
-            let cell = (width - gap) / 2;
-            for (i, (id, kind, label)) in [
-                (RowId::DropEnabled, RowKind::Toggle, K::DropEnabled),
-                (RowId::DropEdit, RowKind::Toggle, K::DropEdit),
-                (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
-                (RowId::DropScale, RowKind::TextInput, K::DropScale),
-                (RowId::DropMinEdge, RowKind::TextInput, K::DropMinEdge),
-                (RowId::DropEnlarge, RowKind::Toggle, K::DropEnlarge),
-                (RowId::DropEnlargeEdge, RowKind::TextInput, K::DropEnlargeEdge),
-                (RowId::DropShadow, RowKind::Toggle, K::DropShadow),
-                (RowId::DropAnimate, RowKind::Toggle, K::DropAnimate),
-                (RowId::DropRounded, RowKind::Toggle, K::DropRounded),
-                (RowId::DropRadius, RowKind::TextInput, K::DropRadius),
-                (RowId::DropOverlap, RowKind::Toggle, K::DropOverlap),
-                (RowId::DropRepulsion, RowKind::TextInput, K::DropRepulsion),
-                (RowId::DropCorner, RowKind::Select, K::DropCorner),
-                (RowId::DropOrder, RowKind::Select, K::DropOrder),
-                (RowId::DropDwellRadius, RowKind::TextInput, K::DropDwellRadius),
-                (RowId::DropDwellTime, RowKind::TextInput, K::DropDwellTime),
-                (RowId::DropMenu, RowKind::Toggle, K::DropMenu),
-                (RowId::DropWheel, RowKind::Toggle, K::DropWheel),
-                (RowId::DropArrange, RowKind::Toggle, K::DropArrange),
-                (RowId::DropMenuEdit, RowKind::Toggle, K::DropMenuEdit),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let h = (45. * s) as i32;
-                let left = x + if i > 0 && i % 2 == 0 { cell + gap } else { 0 };
-                let top = y0 + i.div_ceil(2) as i32 * h;
-                let mut row = super::mk_row_tall(id, kind, label.text(), top, s, h);
-                let w = if i == 0 { width } else { cell };
-                row.rect = SelRect { x: left, y: top, w, h };
-                row.label_pad = if i >= 19 { (28. * s) as i32 } else { 0 };
-                let inset = (8. * s) as i32;
-                row.hover = SelRect {
-                    x: left - inset,
-                    y: top,
-                    w: w + 2 * inset,
-                    h,
-                };
-                let c = &mut row.control;
-                c.w = (match kind {
-                    RowKind::TextInput => 104.,
-                    RowKind::Select => 162.,
-                    _ => super::TOGGLE_W as f32,
-                } * s) as i32;
-                c.x = left + w - c.w;
-                if kind == RowKind::TextInput {
-                    c.h = (super::INPUT_H as f32 * s) as i32;
-                    c.y += (h - c.h) / 2;
-                }
-                items.push(Item::Row(row));
-            }
-        }
+        Section::Drop => super::super::drop_page::rows(y0, s, items),
     }
 }
 
@@ -348,8 +281,8 @@ mod tests {
             K::DropRepulsion,
             K::DropCorner,
             K::DropOrder,
-            K::DropDwellRadius,
-            K::DropDwellTime,
+            K::DropSpeed,
+            K::DropSlowTime,
         ];
         for lang in Lang::ALL {
             for s in [1.0f32, 1.25, 1.5, 2.0] {

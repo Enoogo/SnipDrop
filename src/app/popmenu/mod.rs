@@ -5,6 +5,7 @@
 //! 文件分工：`wnd` 窗口创建与消息分发、`draw` 上屏绘制。
 
 mod draw;
+mod placement;
 mod wnd;
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
@@ -78,6 +79,15 @@ pub(super) fn popup_origin(pt: POINT, w: i32, h: i32, work: RECT) -> (i32, i32) 
 
 /// 弹出菜单并阻塞，返回双击选择的菜单项 id（未选择返回 None）。
 pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Palette) -> Option<usize> {
+    popup_avoiding(owner, items, palette, None)
+}
+
+pub(crate) fn popup_avoiding(
+    owner: HWND,
+    items: Vec<Item>,
+    palette: &'static crate::theme::Palette,
+    avoid: Option<RECT>,
+) -> Option<usize> {
     let scale = unsafe { GetDpiForWindow(owner) as f32 / 96.0 };
     let item_h = (ITEM_H as f32 * scale) as i32;
     let sep_h = (SEP_H as f32 * scale) as i32;
@@ -108,7 +118,10 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
     }
     // 多屏：用光标所在显示器的工作区，而不是主屏尺寸（否则副屏菜单被夹回主屏）
     let work = crate::app::work_area_at(pt.x, pt.y);
-    let (x, ypos) = popup_origin(pt, w, h, work);
+    let (x, ypos) = match avoid {
+        Some(image) => placement::beside(pt, w, h, work, image, (8. * scale).round() as i32),
+        None => popup_origin(pt, w, h, work),
+    };
 
     let hwnd = match wnd::create_window(owner, x, ypos, w, h) {
         Ok(h) => h,

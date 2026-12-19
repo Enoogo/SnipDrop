@@ -117,7 +117,14 @@ pub(super) fn mk_row_wide(id: RowId, kind: RowKind, label: &'static str, label_w
 }
 
 /// 高行：高度按内容给（支持项目块 / 组头），几何与标准行一致。
-pub(super) fn mk_row_tall(id: RowId, kind: RowKind, label: &'static str, y: i32, s: f32, h: i32) -> Row {
+pub(in crate::settings::panel) fn mk_row_tall(
+    id: RowId,
+    kind: RowKind,
+    label: &'static str,
+    y: i32,
+    s: f32,
+    h: i32,
+) -> Row {
     let mut row = mk_row(id, kind, label, y, s);
     row.rect.h = h;
     row.control.h = h;
@@ -126,7 +133,6 @@ pub(super) fn mk_row_tall(id: RowId, kind: RowKind, label: &'static str, y: i32,
 }
 
 /// 「工具栏」页的开关单元格（EDT-16）：标签在左、开关靠右，控件区就是开关本身。
-/// `h` 由页面按「可容纳的行数」算（英文降列后行数变多，见 `sections::toolbar_columns`）。
 pub(super) fn mk_toggle_cell(id: RowId, label: &'static str, x: i32, y: i32, w: i32, h: i32, s: f32) -> Row {
     let cellpad = (super::CELL_PAD as f32 * s) as i32;
     let tw = (TOGGLE_W as f32 * s) as i32;
@@ -149,7 +155,7 @@ pub(super) fn mk_toggle_cell(id: RowId, label: &'static str, x: i32, y: i32, w: 
     }
 }
 
-/// 构建布局：导航项 + 当前节内容；高度固定为 `H`（内容更高时按内容兜底）。
+/// 构建布局：导航项 + 当前节内容；高度固定为 `H`。
 /// 快捷键页的键帽只画 `KeyGroup::Capture`（测试与不关心子页签的调用方用这个）；
 /// 面板要用 `layout_with` 把当前组传进去。
 pub fn layout(section: Section, scale: f32) -> Layout {
@@ -163,30 +169,7 @@ pub fn layout_with(section: Section, scale: f32, group: KeyGroup) -> Layout {
     for sec in Section::ALL {
         items.push(Item::Nav(sec));
     }
-    // 内容区高度：各行伸到最底部的像素（行坐标已经是相对面板左上角的绝对值，
-    // 含节标题偏移，因此**不再叠加** `CONTENT_HEADER_H`；否则固定在底部的行会被算两遍）。
-    // 快捷键页取三组里**最高**的那组，否则切组时窗口会高度跳动。
-    let mut max_content = 0i32;
-    for sec in Section::ALL {
-        for g in KeyGroup::ALL {
-            let mut rows = Vec::new();
-            sections::section_rows(sec, (CONTENT_HEADER_H as f32 * s) as i32, s, g, &mut None, &mut rows);
-            let bottom = rows
-                .iter()
-                .filter_map(|it| match it {
-                    Item::Row(r) => Some(r.rect.y + r.rect.h),
-                    Item::Tab(t) => Some(t.rect.y + t.rect.h),
-                    _ => None,
-                })
-                .max()
-                .unwrap_or(0);
-            max_content = max_content.max(bottom);
-            if sec != Section::Hotkeys {
-                break; // 其余页与子页签无关，只算一次
-            }
-        }
-    }
-    // 当前节的内容行（实际绘制用）
+    // 各页共用固定窗口高度，工具栏只布局滚动区域中可见的行。
     let mut tab_bar = None;
     sections::section_rows(
         section,
@@ -201,7 +184,7 @@ pub fn layout_with(section: Section, scale: f32, group: KeyGroup) -> Layout {
     let fixed_h = (H as f32 * s) as i32;
     Layout {
         items,
-        height: fixed_h.max(max_content).max(nav_h),
+        height: fixed_h.max(nav_h),
         tab_bar,
     }
 }
