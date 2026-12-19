@@ -97,30 +97,6 @@ fn draw_badge_face(
     }
 }
 
-/// 工具栏徽标预览（EDT-20）：格子里的当前形态与下拉项的缩略图。
-/// `fill` 为徽标底色、`ink` 为内容色（调用方已按悬停 / 选中态挑好）。
-pub(crate) fn badge_preview(pixmap: &mut Pixmap, center: Point, radius: f32, mark: Badge, fill: [u8; 4], ink: [u8; 4]) {
-    let paint = paint::solid_paint(fill);
-    let mut pb = PathBuilder::new();
-    pb.push_circle(center.x, center.y, radius);
-    if let Some(path) = pb.finish() {
-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
-    }
-    let tr = Transform::identity();
-    match mark {
-        Badge::Num(_) => {
-            // 预览里的编号固定画 1：它只是「这一格是数字」的示意，不代表下一个号的真实值
-            let mut spec = text::FontSpec::content(radius * 1.5);
-            spec.bold = true;
-            let (tw, th) = text::measure("1", &spec);
-            let pos = Point::new(center.x - tw * 0.5, center.y - th * 0.5 + radius * 1.5 * 0.08);
-            text::draw(pixmap, pos, "1", &spec, ink, tr);
-        }
-        Badge::Check => draw_mark(pixmap, center, radius, &[&MARK_CHECK], ink, tr),
-        Badge::Cross => draw_mark(pixmap, center, radius, &[&MARK_CROSS[0], &MARK_CROSS[1]], ink, tr),
-    }
-}
-
 /// 画徽标符号：多段折线共用一条路径，圆头端点 + 圆角连接，不依赖字体。
 fn draw_mark(pixmap: &mut Pixmap, center: Point, r: f32, lines: &[&[(f32, f32)]], ink: [u8; 4], tr: Transform) {
     let mut pb = PathBuilder::new();
@@ -145,7 +121,6 @@ fn draw_mark(pixmap: &mut Pixmap, center: Point, r: f32, lines: &[&[(f32, f32)]]
 }
 
 /// 徽标底色对应的内容颜色：按感知亮度（BT.601）在白/黑间取反色。
-/// 工具栏格子与下拉的徽标缩略图也用它（`badge_preview` 的调用方）。
 pub(crate) fn contrast_ink(badge: [u8; 4]) -> [u8; 4] {
     let lum = (badge[0] as u32 * 299 + badge[1] as u32 * 587 + badge[2] as u32 * 114) / 1000;
     if lum >= 150 {

@@ -1,17 +1,19 @@
-# SnipDrop 1.2.0
+<img src="Pictures/logo.png" width="84" align="right" alt="SnipDrop SD monogram">
+
+# SnipDrop 1.3.0
 
 A single-file screenshot and annotation tool for Windows 10 and 11 x64. Press **Ctrl+Alt+S** to capture a region. Copy it, pin it for reference or drag the saved image into another app.
 
-[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.2.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.2.0/SnipDrop-v1.2.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.2.0) · [简体中文](README.md)
+[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.3.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.3.0/SnipDrop-v1.3.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.3.0) · [简体中文](README.md)
 
 ## First capture
 
 1. Put `SnipDrop.exe` in a writable folder and run it. No Rust installation is needed. The app is unsigned. Windows may show a UAC prompt. Left-click the tray icon for settings or right-click for the menu.
-2. Press **Ctrl+Alt+S**. Drag to select a region or click a detected window or control. Scroll to switch between candidates. Drag the handles to adjust the selection.
-3. Press **Enter** or **Ctrl+C** to copy. Use **Save** to choose a path or **Quick save** to write the file directly. Esc or right-click backs out. With annotations, the default is to ask for a second press before discarding.
-4. To drag a saved file from a floating preview, turn on **Settings → Drop → Enable Drop**. Drop starts off. Enable **Edit after capture** to keep the editor available before saving.
+2. Press **Ctrl+Alt+S**. Drag to select a region or click a detected window or control. Scroll to switch between candidates. **Drop is enabled by default.** Releasing the mouse saves a full-resolution file beside the EXE in the `Temp` folder and displays a thumbnail in the upper left.
+3. Drag the thumbnail to a folder or chat, pause for half a second and release. To annotate first, enable **Settings → Drop → Edit after capture**. To copy every capture to the clipboard, enable **Also copy to the clipboard** under **Save**.
+4. With Drop disabled, the editor opens after selection. Adjust the handles, press **Enter** or **Ctrl+C** to copy, use **Save** to choose a path or **Quick save** to use your template. Press Esc or right-click to back out.
 
-> **Upgrading** — Quit the previous instance first. Preferences now live in `%APPDATA%\snipdrop\config-v2.toml`. Your previous configuration is left untouched. Set your preferred shortcuts, save folder and Drop behavior again. The interface supports English and Simplified Chinese and follows the system language by default.
+> **Upgrading from 1.2.0** — Quit the previous instance first. Your existing choices in `%APPDATA%\snipdrop\config-v2.toml` carry over, including explicit settings for Drop and small captures. Check the save folder and Windows startup setting if the EXE has moved.
 
 ## Drop
 
@@ -26,6 +28,16 @@ With Drop enabled, releasing a selection saves the full-size image and opens a t
 
 > **Dismissing or clearing thumbnails deletes their linked quick-save files by default.** Turn on **Keep files on dismissal** to keep them. Disabling Drop or quitting preserves files. Clearing previews does not empty the folder.
 
+### Click, zoom and reuse
+
+Scroll up over a thumbnail to enlarge it or down to shrink it. This affects only that preview. To disable this feature, turn off **Zoom with the wheel**.
+
+Click a thumbnail to open its menu. **Arrange thumbnails** puts the remaining thumbnails in capture order, starting at your chosen corner and filling rows or columns with no empty slots. **Edit image** loads the saved image. Annotate it, then press **Enter**, **Space** or **Save**. An edited copy with an `-edit` suffix becomes the new drag source. The original stays on disk. Esc cancels. Use the two switches below **Click to open menu** to hide individual entries.
+
+![Both Drop shortcuts start unassigned](Pictures/drop-keys-en.png)
+
+**Reuse a capture.** Go to **Shortcuts → Drop → Hold to copy and keep**, click the key field and press and release Ctrl, or record a key combination. Hold the binding from the start of the drag until after releasing the mouse. SnipDrop requests a file copy and keeps the thumbnail for your next drop. A move-only target may reject the copy. Both Drop shortcuts start unassigned. Clearing all thumbnails honors the animation and file retention switches.
+
 ### Thumbnail sizes
 
 Type a value and press Enter or click outside the field. Size changes affect new previews. The long edge is the larger of width and height. The file keeps its original resolution.
@@ -34,7 +46,7 @@ Type a value and press Enter or click outside the field. Size changes affect new
 | --- | --- | --- |
 | Thumbnail size | 30% | Scale proportionally. Values above 0 and up to 100 are allowed. |
 | Minimum long edge | 120 px | Prevent shrinking below this size. Smaller originals stay at their native size. Set 0 to disable. |
-| Enlarge small captures | Off | When enabled, enlarge originals below the chosen target to that long edge. This takes priority over the percentage and minimum. |
+| Enlarge small captures | On | When enabled, enlarge originals below the chosen target to that long edge. This takes priority over the percentage and minimum. |
 | Enlarge long edge to | 160 px | An 80 × 40 capture becomes a 160 × 80 preview when enlargement is on. |
 | Shadows and rounded corners | On | Corner radius starts at 8 px. |
 | Allow thumbnails to overlap | Off | Neighboring images move aside. Default spacing is 8 px. Set 0 for touching edges. |
@@ -43,11 +55,26 @@ Choose the starting corner and whether to fill rows or columns first. New thumbn
 
 ## Tools and shortcuts
 
-![The Tools tab lists the default annotation keys](Pictures/shortcuts-en.png)
+![Toolbar settings show the same symbols and color chips as the editor](Pictures/toolbar-en.png)
+
+| Shortcut | Tool | Shortcut | Tool |
+| --- | --- | --- | --- |
+| V | Move | 1 | Rectangle |
+| 2 | Arrow | 3 | Text |
+| 4 | Blur | 5 | Highlighter |
+| 6 | Spotlight | 7 | Number, check or cross |
+| 8 | Line | 9 | Ellipse |
+| 0 | Freehand | W | Watermark |
+
+Select one of the two solid colors or the gradient. Double-click a solid color to change its hue, saturation and brightness or choose a preset. Double-click the gradient to cycle palettes. The check mark shows your selection.
+
+![Color picker with hue strip, brightness field and presets](Pictures/colors.png)
 
 Hover over a toolbar button for a hint. Choose a tool and drag inside the selection. Use **V** to select and move objects. Arrow keys move by 1 px, or 5 px with Shift. Delete or Backspace removes the selected annotation. Ctrl+Z undoes and Ctrl+Shift+Z redoes. Configure the visible tools under **Toolbar**. Hidden tools still work via shortcuts.
 
 For a screen color, start capturing and leave the region unselected. Move the pointer or use arrow keys to fine-tune the sample. Tap Shift to cycle through HEX, RGB and HSL. Press C to copy and exit.
+
+![Output shortcuts](Pictures/shortcuts-en.png)
 
 Under **Shortcuts**, click a key field and press the desired key combination. Hover over a row to reveal its clear button. Reset all replaces custom bindings. Capture uses Ctrl+Alt+S and scroll capture uses **L**. Re-capture, full screen, last area, save, quick save, pin, pin border and clear thumbnails start unassigned.
 
@@ -65,12 +92,18 @@ Quick saves go to `Temp` beside the EXE by default. Click the path to change it.
 
 ## Pinning and appearance
 
+![Pinned image position in General](Pictures/general-en.png)
+
+Set **General → Pinned image position** to **Original capture position** or **Center of screen**. Clipboard images open on the display under the pointer.
+
 Use the pin button or the tray command to pin a clipboard image. Drag to reposition, scroll to zoom, and hold Ctrl while scrolling to adjust opacity. Press Space to annotate, then Space or Enter to apply. Right-click for edit, copy, save and close options. Double-click or press Esc to close.
 
-Choose system, light or dark appearance. Automatic or fixed scaling from 100% to 200% affects controls only. For manual updates, visit [Releases](https://github.com/Enoogo/SnipDrop/releases).
+![Dark mode, theme color and toolbar preview](Pictures/appearance-en.png)
+
+Choose system, light or dark appearance. Pick one of eight theme colors and check the preview. Mint green is the default. The **UI scale** menu offers automatic or fixed scaling from 100% to 200%. Scaling affects controls only. For manual updates, visit [Releases](https://github.com/Enoogo/SnipDrop/releases).
 
 ## Source and license
 
 Build on Windows with Rust stable using `cargo build --locked --release`. The GNU target uses the bundled linker and requires LLVM-MinGW windres on PATH. MSVC requires C++ Build Tools and the Windows SDK. Package with `pwsh -NoProfile -File scripts/package.ps1`.
 
-Adapted from [AirSnip 1.2.1](https://github.com/bd-dxg/airsnip) under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.2.0).
+Released under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.3.0).

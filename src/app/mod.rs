@@ -11,7 +11,6 @@ pub(crate) mod elevation;
 pub mod filedlg;
 pub(crate) mod hotkey;
 pub(crate) mod mouse;
-pub mod open;
 mod pin_edit;
 pub mod popmenu;
 mod tray;
@@ -143,6 +142,7 @@ pub fn run() -> i32 {
     // 鼠标键热键（SYS-2，ADR 0019）：RegisterHotKey 不支持，改订阅 Raw Input
     mouse::install(hwnd, mouse::wanted(&app.config.hotkey));
     // 贴图内边框快捷键（M2b，非全局热键：仅贴图窗口聚焦时生效）
+    crate::pin::drop::preferences(&app.config);
     crate::pin::set_border_key(app.config.hotkey.border_key, app.config.hotkey.border_modifiers);
 
     unsafe {

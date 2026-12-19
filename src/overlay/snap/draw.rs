@@ -59,7 +59,8 @@ pub(in crate::overlay) fn draw_candidate(pixmap: &mut tiny_skia::Pixmap, rect: S
         return;
     };
     let mut paint = Paint::default();
-    paint.set_color_rgba8(ACCENT[0], ACCENT[1], ACCENT[2], 255);
+    let [r, g, b, a] = ACCENT.get();
+    paint.set_color_rgba8(r, g, b, a);
     let stroke = Stroke {
         width: line,
         ..Default::default()

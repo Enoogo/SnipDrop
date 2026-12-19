@@ -141,7 +141,7 @@
 - **配置新增 `[quick_save]` 段**：`dir`（`Option<String>`，`None` = 用默认目录）、
   `name`（`Option<String>`，`None` = 用默认文件名模板）、`format`、`on_exist`、`notify`、`also_copy`。
   旧配置没有该段时全部取默认，升级后第一次快速保存落到
-  `%USERPROFILE%\Pictures\airsnip\airsnip_<日期>_<时间>.png`。
+  `%USERPROFILE%\Pictures\snipdrop\snipdrop_<日期>_<时间>.png`。
   0.13 开发期的单字段 `template` 只做迁移来源（`skip_serializing`，加载时拆成 `dir` / `name`）。
 - **新增模块**：`settings/quick_save.rs`（配置 + 遗留迁移）、`output/quick.rs`（模板渲染 / 校验 / 同名 / 落盘 / 资源管理器定位）、
   `overlay/quicksave.rs`（触发、结果回传与 `QuickSave` 运行时状态）、`overlay/toast.rs`（轻提示）、

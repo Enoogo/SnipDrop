@@ -17,4 +17,4 @@
 | toolbar | pin / longshot / copy / save / quick_save | push_pin / unfold_more / content_copy / save / download |
 | toolbar | bold / italic / minus / plus | format_bold / format_italic / remove / add |
 
-在 `src/render/icon/data.rs` 登记新图标，运行 `cargo test render::icon` 检查解析、墨水覆盖率和留白。在 Windows 运行 `cargo test manual_application_icon -- --ignored` 可以用 screenshot_region 和主题色背景生成多尺寸 `target/app.ico`，替换 `assets/icons/app.ico` 后重新构建。
+在 `src/render/icon/data.rs` 登记新图标，运行 `cargo test render::icon` 检查解析、墨水覆盖率和留白。在 Windows 运行 `cargo test manual_application_icon -- --ignored` 可以用 assets/icons/logo.svg 中的 SD 字标生成多尺寸 `target/app.ico`，替换 `assets/icons/app.ico` 后重新构建。

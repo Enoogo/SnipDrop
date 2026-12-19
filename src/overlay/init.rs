@@ -49,6 +49,7 @@ impl Overlay {
             picker_format,
             pin_edit,
         } = opts;
+        super::shape::ACCENT.set(palette.accent);
         let (w, h) = (capture.width, capture.height);
         // 上一轮快速保存的回包可能因覆盖层提前关闭而没人取走（OUT-2 / ADR 0041）：
         // 开新一张截图时清掉静态槽，避免陈旧结果与本次保存混在一起。
@@ -92,7 +93,7 @@ impl Overlay {
         let (mem_dc, dib_bmp, dib_bits) = surface::create_dib_surface(w, h)?;
         if timing {
             eprintln!(
-                "[airsnip] 初始化：原图 clone {t_clone1:?}，暗化 {:?}，暗图 clone {:?}，DIB {:?}",
+                "[snipdrop] 初始化：原图 clone {t_clone1:?}，暗化 {:?}，暗图 clone {:?}，DIB {:?}",
                 t_dim - t_clone1,
                 t_clone2 - t_dim,
                 t_init.elapsed() - t_clone2
@@ -190,6 +191,8 @@ impl Overlay {
             obj_drag: None,
             locked_selection,
             pin_edit_target,
+            drop_edit: pin_edit.as_ref().is_some_and(|p| p.drop_edit),
+            full_edit: pin_edit.and_then(|p| p.full),
             text_edit: None,
             bar: None,
             bar_h: 0,

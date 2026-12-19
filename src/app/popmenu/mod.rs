@@ -16,7 +16,7 @@ use windows::core::{PCWSTR, w};
 
 use crate::overlay::surface::create_dib_surface;
 
-pub(super) const WINDOW_CLASS: PCWSTR = w!("airsnip.popmenu");
+pub(super) const WINDOW_CLASS: PCWSTR = w!("snipdrop.popmenu");
 /// 单位（未缩放）行高。
 pub(super) const ITEM_H: i32 = 48;
 /// 文字左右内边距。
@@ -155,6 +155,7 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
+        let _ = SetForegroundWindow(hwnd);
         let _ = SetFocus(Some(hwnd));
     }
     unsafe {
@@ -163,7 +164,14 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
 
     unsafe {
         let mut msg = MSG::default();
-        while GetMessageW(&mut msg, None, 0, 0).0 != 0 {
+        while IsWindow(Some(hwnd)).as_bool() {
+            let status = GetMessageW(&mut msg, None, 0, 0).0;
+            if status <= 0 {
+                if status == 0 {
+                    PostQuitMessage(msg.wParam.0 as i32);
+                }
+                break;
+            }
             let _ = TranslateMessage(&msg);
             let _ = DispatchMessageW(&msg);
         }
@@ -171,7 +179,9 @@ pub fn popup(owner: HWND, items: Vec<Item>, palette: &'static crate::theme::Pale
     let ctx = unsafe { Box::from_raw(raw) };
     let result = ctx.result;
     unsafe {
-        let _ = DestroyWindow(hwnd);
+        if IsWindow(Some(hwnd)).as_bool() {
+            let _ = DestroyWindow(hwnd);
+        }
     }
     result
 }
@@ -223,4 +233,36 @@ mod place_tests {
         assert_eq!(x + 180, 2558.min(work.right), "应贴右侧");
         assert!(y + 200 <= 1400, "应向上翻");
     }
+}
+
+#[test]
+#[ignore = "manual preview"]
+fn manual_menu_preview() {
+    use crate::i18n::SettingsKey as K;
+    let ctx = Ctx {
+        items: vec![
+            Item {
+                id: 41101,
+                text: K::DropArrange.text(),
+                separator_before: false,
+            },
+            Item {
+                id: 41102,
+                text: K::DropMenuEdit.text(),
+                separator_before: false,
+            },
+        ],
+        palette: &crate::theme::LIGHT,
+        scale: 1.5,
+        w: 300,
+        h: 168,
+        ys: vec![12, 84],
+        hover: Some(1),
+        result: None,
+        hwnd: Default::default(),
+        mem_dc: Default::default(),
+        dib_bmp: Default::default(),
+        dib_bits: std::ptr::null_mut(),
+    };
+    draw::paint(&ctx).unwrap().save_png("target/menu.png").unwrap();
 }

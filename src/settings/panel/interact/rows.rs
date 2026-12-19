@@ -7,7 +7,7 @@ use crate::app::message_box;
 use crate::settings::{GroupState, ThemeSetting};
 
 use super::Panel;
-use crate::settings::panel::controls::{RowId, ui_scale_of};
+use crate::settings::panel::controls::RowId;
 
 impl Panel {
     /// 点中一行之后按 ID 分发动作（导航 / 子页签 / 快捷键行 / 保存页已在上层处理）。
@@ -34,30 +34,6 @@ impl Panel {
             }
             // 界面缩放（CAP-5）：改工作副本 + 立即按新倍率重排面板（ADR 0016），
             // 选完当场就能看到效果（调用方随后 fit_window + 重绘）
-            id if ui_scale_of(id).is_some() => {
-                self.end_capture();
-                if let Some(m) = ui_scale_of(id)
-                    && self.config.ui_scale != m
-                {
-                    self.config.ui_scale = m;
-                    self.scale = crate::overlay::ui::Ui::resolve(m).scale();
-                    // 重排后行位置全变：旧悬停行失效（鼠标不动时不会收到新的 WM_MOUSEMOVE）
-                    self.hover = None;
-                    self.nav_hover = None;
-                    self.config_dirty = true;
-                }
-            }
-            // 贴图位置（M2b）：一行开关，开 = 居中、关 = 原位置。
-            // 两者都立即写回（不等关面板），这样面板开着时按 F1 截图就是新行为。
-            RowId::PinPosCenter => {
-                self.end_capture();
-                self.config.pin_position = match self.config.pin_position {
-                    crate::settings::PinPosition::Center => crate::settings::PinPosition::Original,
-                    crate::settings::PinPosition::Original => crate::settings::PinPosition::Center,
-                };
-                self.config_dirty = true;
-            }
-            // 双击选区空白的动作（ADR 0036）：开 = 贴图，关 = 复制；同样立即写回
             RowId::DoubleClick => {
                 self.end_capture();
                 self.config.double_click_action = match self.config.double_click_action {
@@ -100,7 +76,11 @@ impl Panel {
                 self.config.drop.enabled = !self.config.drop.enabled;
                 self.config_dirty = true;
             }
-            RowId::DropEnlarge
+            RowId::DropWheel
+            | RowId::DropMenu
+            | RowId::DropArrange
+            | RowId::DropMenuEdit
+            | RowId::DropEnlarge
             | RowId::DropAnimate
             | RowId::DropEdit
             | RowId::DropKeep
@@ -109,6 +89,10 @@ impl Panel {
             | RowId::DropOverlap => {
                 let d = &mut self.config.drop;
                 let field = match id {
+                    RowId::DropWheel => &mut d.wheel_zoom,
+                    RowId::DropMenu => &mut d.click_menu,
+                    RowId::DropArrange => &mut d.menu_arrange,
+                    RowId::DropMenuEdit => &mut d.menu_edit,
                     RowId::DropEnlarge => &mut d.enlarge,
                     RowId::DropAnimate => &mut d.animate_close,
                     RowId::DropEdit => &mut d.edit,

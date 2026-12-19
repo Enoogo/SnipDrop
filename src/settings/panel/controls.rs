@@ -8,13 +8,11 @@ use crate::settings::{ToolbarGroup, ToolbarSlot};
 mod keyrows;
 mod keys;
 mod layout;
-mod scale;
 mod sections;
 mod toolbar_layout;
 pub use keyrows::*;
 pub use keys::*;
 pub use layout::*;
-pub use scale::*;
 
 /// 窗口内容总宽（横向桌面窗口，宽高比约 1.4）。
 pub const W: i32 = 880;
@@ -39,7 +37,7 @@ pub const HOVER_PAD: i32 = 8;
 /// 「工具栏」页的组头行高度（比标准行矮，五组标题不占太多竖向空间）。
 /// ADR 0036 从 26 收到 24：工具组多了一个「移动」按钮（ 11 个 / 5 列 = 3 行），
 /// 页脚提示与最后一排开关之间的呼吸空间只剩 2px，靠这 10px 补回。
-pub const GROUP_H: i32 = 24;
+pub const GROUP_H: i32 = 29;
 /// 「工具栏」页单元格的水平内边距（多列布局，比整行小）。
 pub const CELL_PAD: i32 = 6;
 /// 开关胶囊宽度（绘制与命中共用，避免两处各写一份）。
@@ -109,6 +107,7 @@ pub enum RowId {
     /// 截图热键。
     HotkeyShot,
     HotkeyClearDrop,
+    HotkeyCopyDrop,
     /// 贴图热键。
     HotkeyPin,
     /// 再次截图键（覆盖层内按下，默认未设置，issue #118）：当前画面作为新底图重新框选。
@@ -145,8 +144,8 @@ pub enum RowId {
     ToolWatermark,
     /// 一键恢复默认快捷键（SYS-2，快捷键页底部）。
     ResetKeys,
-    /// 贴图位置：屏幕中间（M2b）。开 = 居中，关 = 原位置。
-    PinPosCenter,
+    /// 贴图位置下拉菜单（M2b）。
+    PinLocation,
     /// 双击选区空白的动作（ADR 0036）：开 = 贴到屏幕，关 = 复制截图。
     DoubleClick,
     /// 窗口吸附（CAP-6 / ADR 0037，issue #62）：默认开，关闭后行为与未实现本项时一致。
@@ -167,17 +166,11 @@ pub enum RowId {
     /// 主题：深色。
     ThemeDark,
     /// 界面缩放（CAP-5）：自动（按显示器 DPI + 分辨率）。
-    UiScaleAuto,
-    /// 界面缩放：固定 100%。
-    UiScale100,
-    /// 界面缩放：固定 125%。
-    UiScale125,
-    /// 界面缩放：固定 150%。
-    UiScale150,
-    /// 界面缩放：固定 175%。
-    UiScale175,
-    /// 界面缩放：固定 200%。
-    UiScale200,
+    UiScale,
+    DropWheel,
+    DropMenu,
+    DropArrange,
+    DropMenuEdit,
     DropEnabled,
     DropEdit,
     DropMinEdge,
@@ -480,7 +473,7 @@ mod tests {
                     RowId::Autostart,
                     RowId::ConfirmCancel,
                     RowId::Lang,
-                    RowId::PinPosCenter,
+                    RowId::PinLocation,
                     RowId::DoubleClick,
                     RowId::WindowSnap,
                     RowId::ControlSnap,
@@ -505,17 +498,7 @@ mod tests {
                     RowId::SaveOpenFolder,
                     RowId::VarHelp,
                 ],
-                Section::Appearance => vec![
-                    RowId::ThemeFollow,
-                    RowId::ThemeLight,
-                    RowId::ThemeDark,
-                    RowId::UiScaleAuto,
-                    RowId::UiScale100,
-                    RowId::UiScale125,
-                    RowId::UiScale150,
-                    RowId::UiScale175,
-                    RowId::UiScale200,
-                ],
+                Section::Appearance => vec![RowId::ThemeFollow, RowId::ThemeLight, RowId::ThemeDark, RowId::UiScale],
                 Section::Drop => vec![
                     RowId::DropEnabled,
                     RowId::DropEdit,
@@ -534,6 +517,10 @@ mod tests {
                     RowId::DropOrder,
                     RowId::DropDwellRadius,
                     RowId::DropDwellTime,
+                    RowId::DropMenu,
+                    RowId::DropWheel,
+                    RowId::DropArrange,
+                    RowId::DropMenuEdit,
                 ],
                 Section::Toolbar => {
                     // 组头 + 组内每个元素各一行（顺序即界面顺序，EDT-16）

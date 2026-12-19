@@ -8,7 +8,7 @@
 
 issue #89：截图后复制到剪贴板，**无法粘贴进飞书聊天框**，而微信客户端正常。
 
-AirSnip 原写入的 `CF_DIB` 是「自上而下」编码：
+截图工具 原写入的 `CF_DIB` 是「自上而下」编码：
 
 ```
 28 00 00 00 | 宽 | 高 = 负值（自上而下） | 1 | 32bpp | BI_RGB | biSizeImage = 0
@@ -42,7 +42,7 @@ AirSnip 原写入的 `CF_DIB` 是「自上而下」编码：
 - 修复后用户实测：**飞书可粘贴，微信仍正常**。
 - 行序无翻转：用 2×2 四色图案（左上红/右上绿/左下蓝/右下黄）复制后经
   `System.Windows.Forms.Clipboard.GetImage()` 读回，四角颜色正确。
-- `cargo test` 280 项全绿；AirSnip 自身贴图读图（`src/pin/clipboard.rs`，PNG→CF_DIB→CF_BITMAP）
+- `cargo test` 280 项全绿；截图工具 自身贴图读图（`src/pin/clipboard.rs`，PNG→CF_DIB→CF_BITMAP）
   对正负高度都支持，无回归。
 
 ## 未采纳方案

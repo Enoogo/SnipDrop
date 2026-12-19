@@ -9,8 +9,8 @@ use crate::editor::{
 use tiny_skia::{FillRule, LineCap, LineJoin, Path, PathBuilder, Pixmap, Rect, Stroke, StrokeDash, Transform};
 
 mod badge;
+pub(crate) use badge::contrast_ink;
 pub use badge::number_radius;
-pub(crate) use badge::{badge_preview, contrast_ink};
 
 mod bake;
 pub use bake::bake_objects;
@@ -848,7 +848,7 @@ mod tests {
             let mut pm = new_pixmap(400, 200);
             pm.fill(tiny_skia::Color::from_rgba8(30, 30, 30, 255));
             draw_object(&mut pm, &obj);
-            let path = std::env::temp_dir().join(format!("airsnip-gradient-{name}.png"));
+            let path = std::env::temp_dir().join(format!("snipdrop-gradient-{name}.png"));
             std::fs::write(&path, pm.encode_png().expect("png")).expect("写入 dump");
             eprintln!("已输出 {path:?}");
         }
@@ -870,7 +870,7 @@ mod tests {
             };
             draw_object(&mut pm, &obj);
         }
-        let path = std::env::temp_dir().join("airsnip-gradient-chain.png");
+        let path = std::env::temp_dir().join("snipdrop-gradient-chain.png");
         std::fs::write(&path, pm.encode_png().expect("png")).expect("写入 dump");
         eprintln!("已输出 {path:?}");
         // 手绘（按弧长重采样后仍需连续、沿笔迹走色）
@@ -890,7 +890,7 @@ mod tests {
             style: Style::new(g.representative(), 6.0).with_gradient(g),
         };
         draw_object(&mut pm, &obj);
-        let path = std::env::temp_dir().join("airsnip-gradient-freehand.png");
+        let path = std::env::temp_dir().join("snipdrop-gradient-freehand.png");
         std::fs::write(&path, pm.encode_png().expect("png")).expect("写入 dump");
         eprintln!("已输出 {path:?}");
     }

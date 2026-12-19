@@ -222,6 +222,11 @@ pub fn layout_ex(
         w: screen_w,
         h: screen_h,
     });
+    let room = (bounds.w - ui.px(8.)).max(1);
+    if w > room && ui.scale() > 1. {
+        let smaller = Ui::from_scale((ui.scale() * room as f32 / w as f32).min(ui.scale() - 0.04));
+        return layout_ex(sel, screen_w, screen_h, shown, smaller, limit);
+    }
     let (x, y) = place(sel, bounds, screen_h, total_h, w, shown.show_output, ui);
     // 元素全被隐藏（只剩第二行或什么都没有）时，`first` 是**零尺寸哨兵**：
     // 绘制侧只在 `dividers` 非空时读 `first.y` / `first.h`，而 `dividers` 非空 ⟺ 第一行有元素。

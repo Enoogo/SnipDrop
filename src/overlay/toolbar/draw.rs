@@ -3,7 +3,7 @@
 //! 按钮图标统一由 `crate::render::icon` 绘制（资源见 `assets/icons/ui/`），
 //! 这里只负责背景、选中态与文字类控件。
 
-use tiny_skia::{FillRule, GradientStop, Paint, Pixmap, RadialGradient, SpreadMode, Stroke, Transform};
+use tiny_skia::{FillRule, GradientStop, LinearGradient, Paint, Pixmap, SpreadMode, Transform};
 
 use crate::editor::{Gradient, Tool};
 use crate::overlay::SelRect;
@@ -16,17 +16,12 @@ use crate::theme::Palette;
 
 use super::label::{LABEL_SIZE_BASE, centered_text, divider, fit_name, left_text};
 
-/// 选中色块光晕的层数（由内向外每层扩 1 个基准像素）。
-const GLOW_LAYERS: usize = 7;
-/// 由内到外每层的不透明度（索引即扩展像素数）：越靠内越亮，叠出向外的长衰减。
-const GLOW_ALPHAS: [u8; GLOW_LAYERS + 1] = [0, 150, 95, 70, 52, 40, 30, 22];
-
 /// 绘制工具栏到像素图。
 pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
     let ui = bar.ui;
     let gap = bar.gap;
     let first_h = bar.first.h;
-    rounded_rect(pixmap, bar.rect, ui.f(16.0), p.container, Some(p.divider));
+    rounded_rect(pixmap, bar.rect, ui.f(23.0), p.container, Some(p.divider));
 
     // 组分隔线（EDT-16）：位置由布局按**可见元素**算出（整组隐藏时该线也不画），
     // 不再用写死的动作锚点查位置——那种写法在用户隐藏元素后要么锚点消失、要么位置错位。
@@ -67,34 +62,20 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
                 if active || open {
                     rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
-                // EDT-20：序号格子不画固定图标，改画**当前形态**的徽标缩略图 +
-                // 右下角下拉三角（与线型格子同一套「格子里能直接看出当前值」的思路）
-                if tool == Tool::Number {
-                    let body = if active || open { p.accent } else { p.icon };
-                    let radius = ui.f(8.0);
-                    let cx = r.x as f32 + r.w as f32 * 0.5 - ui.f(1.0);
-                    let cy = r.y as f32 + r.h as f32 * 0.5 - ui.f(1.0);
-                    crate::render::badge_preview(
-                        pixmap,
-                        crate::editor::Point::new(cx, cy),
-                        radius,
-                        state.badge_mark.sample(),
-                        body,
-                        crate::render::contrast_ink(body),
-                    );
-                    super::line::draw_corner_chevron(pixmap, crate::overlay::toolbar::badge_corner(*r, ui), body, ui);
-                    continue;
-                }
-                let color = if tool == Tool::Highlight {
-                    // 荧光笔图标：颜色跟主题（浅色主题用暗金，否则看不清楚），激活时更浓
-                    let c = p.highlight_ink;
-                    [c[0], c[1], c[2], if active { 255 } else { c[3] }]
-                } else if active {
-                    p.icon
+                let color = if active || open {
+                    p.accent
+                } else if tool == Tool::Highlight {
+                    p.highlight_ink
                 } else {
-                    p.icon_dim
+                    p.icon
                 };
-                draw_icon(pixmap, super::tool_icon(tool), *r, color);
+                let glyph = if tool == Tool::Number {
+                    super::line::draw_corner_chevron(pixmap, crate::overlay::toolbar::badge_corner(*r, ui), color, ui);
+                    super::badge_icon(state.badge_mark)
+                } else {
+                    super::tool_icon(tool)
+                };
+                draw_icon(pixmap, glyph, *r, color);
             }
             // ADR 0036：移动（指针）按钮：移动态高亮，绘制态置灰
             Action::Move => {
@@ -102,40 +83,20 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
                 if active {
                     rounded_rect(pixmap, *r, ui.f(16.0), p.accent_soft, None);
                 }
-                draw_icon(pixmap, Icon::Move, *r, if active { p.icon } else { p.icon_dim });
+                draw_icon(pixmap, Icon::Move, *r, if active { p.accent } else { p.icon });
             }
             Action::Color(i) => {
-                let inset = ui.px(2.0);
-                let swatch = SelRect {
-                    x: r.x + inset,
-                    y: r.y + inset,
-                    w: r.w - inset * 2,
-                    h: r.h - inset * 2,
-                };
-                // EDT-19：第 3 格是渐变色块（2 个纯色 + 1 个渐变）
-                if i >= crate::editor::GRADIENT_SWATCH {
-                    let g = state.gradient;
-                    // 选中时同样用自身颜色发光（渐变的代表色）
-                    if i == state.color {
-                        draw_glow(pixmap, swatch, ui.f(4.0), g.representative(), ui);
-                    }
-                    // 不可用（文本 / 荧光笔 / 效果类）时整条色带转灰，一眼看出点不了
-                    let g = if state.gradient_enabled {
-                        g
-                    } else {
-                        Gradient {
-                            stops: [p.icon_dim; crate::editor::GRADIENT_STOPS],
-                        }
-                    };
-                    draw_gradient_swatch(pixmap, swatch, ui.f(4.0), &g, p.swatch_border);
-                    continue;
-                }
-                let color = state.colors[i];
-                // 正在使用的颜色：色块以自身颜色发光，替代早期的蓝色描边（EDT-7 后续）
-                if i == state.color {
-                    draw_glow(pixmap, swatch, ui.f(4.0), color, ui);
-                }
-                rounded_rect(pixmap, swatch, ui.f(14.0), color, Some(p.swatch_border));
+                let gradient = i >= crate::editor::GRADIENT_SWATCH;
+                let enabled = !gradient || state.gradient_enabled;
+                let color = if gradient { p.icon_dim } else { state.colors[i] };
+                swatch(
+                    pixmap,
+                    *r,
+                    color,
+                    (gradient && enabled).then_some(&state.gradient),
+                    i == state.color && enabled,
+                    p,
+                );
             }
             // 填充开关：仅当前工具或选中对象是矩形 / 椭圆时可用，否则置灰禁用
             Action::ToggleFill => {
@@ -170,7 +131,10 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
             Action::Pin => draw_icon(pixmap, Icon::Pin, *r, p.icon),
             Action::Longshot => draw_icon(pixmap, Icon::Longshot, *r, p.icon),
             Action::Copy => draw_icon(pixmap, Icon::Copy, *r, p.icon),
-            Action::Save => draw_icon(pixmap, Icon::Save, *r, p.icon),
+            Action::Save => {
+                rounded_rect(pixmap, *r, ui.f(16.), p.accent, None);
+                draw_icon(pixmap, Icon::Save, *r, p.on_accent);
+            }
             // OUT-2 / ADR 0041：快速保存（箭头落入托盘，与磁盘图标区分）
             Action::QuickSave => draw_icon(pixmap, Icon::QuickSave, *r, p.icon),
             // EDT-4：字体族按钮（展开/收起字体列表），名字过长截断加省略号
@@ -204,68 +168,76 @@ pub fn render(pixmap: &mut Pixmap, bar: &Toolbar, state: &State, p: &Palette) {
     }
 }
 
-/// 渐变色块的色带：三色标水平渐变填满圆角矩形（与真实渲染同一套 stop 颜色）+ 细边框。
-fn draw_gradient_swatch(pixmap: &mut Pixmap, r: SelRect, radius: f32, g: &Gradient, border: [u8; 4]) {
-    let Some(path) = crate::overlay::shape::rounded_path(r, radius) else {
-        return;
+/// EDT-19 · 编辑器和设置页共用的色样。选中色用对比勾和外环，渐变按实际色标预览。
+pub(crate) fn swatch(
+    pm: &mut Pixmap,
+    r: SelRect,
+    color: [u8; 4],
+    gradient: Option<&Gradient>,
+    selected: bool,
+    p: &Palette,
+) {
+    let size = r.w.min(r.h);
+    let cx = r.x + r.w / 2;
+    let cy = r.y + r.h / 2;
+    let disc = |d: i32| SelRect {
+        x: cx - d / 2,
+        y: cy - d / 2,
+        w: d,
+        h: d,
     };
-    // 用户口径：色块用**径向渐变，中心白、边缘彩色**（22px 宽里线性色带看不出色标变化）
-    let edge = g.edge();
-    let stops = vec![
-        GradientStop::new(0.0, tiny_skia::Color::from_rgba8(255, 255, 255, 255)),
-        GradientStop::new(1.0, tiny_skia::Color::from_rgba8(edge[0], edge[1], edge[2], edge[3])),
-    ];
-    let center = tiny_skia::Point {
-        x: r.x as f32 + r.w as f32 / 2.0,
-        y: r.y as f32 + r.h as f32 / 2.0,
-    };
-    let rad = ((r.w * r.w + r.h * r.h) as f32).sqrt() / 2.0;
-    if let Some(shader) = RadialGradient::new(center, 0.0, center, rad, stops, SpreadMode::Pad, Transform::identity()) {
-        let paint = Paint {
-            shader,
-            ..Default::default()
-        };
-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+    if selected {
+        rounded_rect(pm, disc(size), size as f32 / 2., p.accent, None);
+        let d = size - (size / 7).max(2);
+        rounded_rect(pm, disc(d), d as f32 / 2., p.container, None);
     }
-    let stroke = Stroke {
-        width: 1.0,
-        ..Default::default()
-    };
-    pixmap.stroke_path(
-        &path,
-        &crate::overlay::shape::paint_of(border),
-        &stroke,
-        Transform::identity(),
-        None,
-    );
+    let d = (size * if selected { 68 } else { 78 } / 100).max(1);
+    let r = disc(d);
+    let rad = d as f32 / 2.;
+    if let Some(g) = gradient {
+        let stops = g
+            .stops
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                GradientStop::new(
+                    i as f32 / (g.stops.len() - 1) as f32,
+                    tiny_skia::Color::from_rgba8(c[0], c[1], c[2], c[3]),
+                )
+            })
+            .collect();
+        if let Some(shader) = LinearGradient::new(
+            tiny_skia::Point::from_xy(r.x as f32, (r.y + d) as f32),
+            tiny_skia::Point::from_xy((r.x + d) as f32, r.y as f32),
+            stops,
+            SpreadMode::Pad,
+            Transform::identity(),
+        ) && let Some(path) = tiny_skia::PathBuilder::from_circle(cx as f32, cy as f32, rad)
+        {
+            pm.fill_path(
+                &path,
+                &Paint {
+                    shader,
+                    ..Default::default()
+                },
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+    } else {
+        rounded_rect(pm, r, rad, color, Some(p.swatch_border));
+    }
+    if selected {
+        let ink = crate::render::contrast_ink(gradient.map_or(color, |g| g.representative()));
+        icon::draw(pm, Icon::Check, cx as f32, cy as f32, d as f32 * 0.83, ink);
+    }
 }
 
-/// 选中色块的光晕：用色块自身的颜色叠几层低透明度圆角矩形，
-/// 由外到内逐层加亮，纯 CPU 近似柔和发光（不引 GPU / 高斯模糊，符合无独显目标）。
-fn draw_glow(pixmap: &mut Pixmap, swatch: SelRect, radius: f32, color: [u8; 4], ui: Ui) {
-    for k in (1..=GLOW_LAYERS).rev() {
-        let e = ui.px(k as f32);
-        let layer = SelRect {
-            x: swatch.x - e,
-            y: swatch.y - e,
-            w: swatch.w + e * 2,
-            h: swatch.h + e * 2,
-        };
-        rounded_rect(
-            pixmap,
-            layer,
-            radius + e as f32,
-            [color[0], color[1], color[2], GLOW_ALPHAS[k]],
-            None,
-        );
-    }
-}
-
-/// 在矩形中心按边长绘制图标（活动区由 `render::icon` 统一归一化）。
 fn draw_icon(pixmap: &mut Pixmap, icon: Icon, r: SelRect, color: [u8; 4]) {
     let cx = r.x as f32 + r.w as f32 / 2.0;
     let cy = r.y as f32 + r.h as f32 / 2.0;
-    icon::draw(pixmap, icon, cx, cy, r.w.min(r.h) as f32, color);
+    icon::draw(pixmap, icon, cx, cy, r.w.min(r.h) as f32 * 0.88, color);
 }
 
 /// 开关类按钮的图标颜色：禁用置灰、开启用强调色、关闭用主色。

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Drop 预览及生命周期（OUT-5 / ADR 0063）。所有 HWND 与拖放都归托盘线程。
+mod actions;
 mod close;
+pub(crate) use actions::preferences;
 mod drag;
+pub(crate) mod edit;
 mod file;
 mod frame;
 #[cfg(test)]
@@ -24,12 +27,14 @@ pub(crate) struct Thumbnail {
     path: PathBuf,
     identity: Option<file::Identity>,
     image: Arc<Pixmap>,
+    loaded_full: bool,
     size: (i32, i32),
     manual: Option<RECT>,
     pushed: bool,
     placed: RECT,
     frame: Option<Frame>,
     pressed: bool,
+    editing: bool,
     closing: Option<close::Closing>,
 }
 
@@ -43,7 +48,8 @@ impl Thumbnail {
     pub(crate) fn new(image: Pixmap, path: PathBuf, cfg: DropConfig) -> Option<Self> {
         let identity = file::record(&path);
         let (w, h) = layout::scaled(image.width(), image.height(), cfg);
-        let scaled = if w >= image.width() && h >= image.height() {
+        let loaded_full = w >= image.width() && h >= image.height();
+        let scaled = if loaded_full {
             // 放大留到排版后，避免为超出工作区的尺寸分配内存。
             image
         } else {
@@ -53,12 +59,14 @@ impl Thumbnail {
             path,
             identity,
             image: Arc::new(scaled),
+            loaded_full,
             size: (w as i32, h as i32),
             manual: None,
             pushed: false,
             placed: RECT::default(),
             frame: None,
             pressed: false,
+            editing: false,
             closing: None,
         })
     }
@@ -130,7 +138,7 @@ fn reflow_after(priority: Option<HWND>) {
         list.iter_mut()
             .zip(rects)
             .filter_map(|((hwnd, p), r)| {
-                if motion::active(*hwnd) || p.closing.is_some() {
+                if p.editing || motion::active(*hwnd) || p.closing.is_some() {
                     return None;
                 }
                 p.pushed = false;
@@ -198,7 +206,21 @@ pub(crate) fn dismiss_all() {
 }
 
 pub(crate) fn clear() {
-    dismiss(None, CONFIG.get().keep_files);
+    let cfg = CONFIG.get();
+    if !cfg.animate_close {
+        dismiss(None, cfg.keep_files);
+        return;
+    }
+    let ids = WINDOWS.with_borrow(|list| {
+        list.iter()
+            .filter_map(|(hwnd, p)| p.closing.is_none().then_some(*hwnd))
+            .collect::<Vec<_>>()
+    });
+    for hwnd in ids {
+        if !motion::defer(hwnd, cfg.keep_files) {
+            close::request(hwnd);
+        }
+    }
 }
 
 fn dismiss(target: Option<HWND>, keep: bool) {

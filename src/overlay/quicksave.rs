@@ -52,10 +52,10 @@ pub(super) struct QuickSave {
     pub(super) toast: Option<super::toast::Toast>,
 }
 
-/// `AIRSNIP_DEBUG=1` 时打一行（与仓库其它调试输出同一口径）。
+/// `SNIPDROP_DEBUG=1` 时打一行（与仓库其它调试输出同一口径）。
 fn debug(msg: &str) {
     if crate::app::mouse::debug_enabled() {
-        eprintln!("[airsnip] quicksave: {msg}");
+        eprintln!("[snipdrop] quicksave: {msg}");
     }
 }
 

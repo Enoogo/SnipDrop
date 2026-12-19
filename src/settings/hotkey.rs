@@ -33,6 +33,8 @@ pub struct HotkeyConfig {
     pub quick_save_modifiers: u32,
     pub fullscreen_key: u32,
     pub last_area_key: u32,
+    pub copy_drop_key: u32,
+    pub copy_drop_modifiers: u32,
     pub clear_drop_key: u32,
     pub clear_drop_modifiers: u32,
 }
@@ -55,6 +57,8 @@ impl Default for HotkeyConfig {
             quick_save_modifiers: 0,
             fullscreen_key: UNBOUND,
             last_area_key: UNBOUND,
+            copy_drop_key: UNBOUND,
+            copy_drop_modifiers: 0,
             clear_drop_key: UNBOUND,
             clear_drop_modifiers: 0,
         }
@@ -121,6 +125,9 @@ pub fn key_name(vk: u32, mods: u32) -> String {
 pub fn vk_name(vk: u32) -> String {
     match vk {
         0x70..=0x87 => format!("F{}", vk - 0x70 + 1),
+        0x10 => "Shift".into(),
+        0x11 => "Ctrl".into(),
+        0x12 => "Alt".into(),
         0x1B => "Esc".into(),
         0x20 => "Space".into(),
         0x09 => "Tab".into(),

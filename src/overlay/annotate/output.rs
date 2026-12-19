@@ -41,6 +41,9 @@ impl super::super::Overlay {
     /// 输出用像素图：裁剪选区 → 把标注对象烘焙进结果图（OUT-1/OUT-2）。
     /// 标注坐标是覆盖层坐标系，需按裁剪原点平移到裁剪图坐标。
     pub(in crate::overlay) fn baked_selection(&self, sel: SelRect) -> Option<tiny_skia::Pixmap> {
+        if let Some(full) = &self.full_edit {
+            return Some(crate::overlay::pin_edit::bake_full(full, self.doc.objects(), sel));
+        }
         let mut cropped = crop_pixmap(&self.original, sel)?;
         render::bake_objects(&mut cropped, self.doc.objects(), (sel.x, sel.y));
         Some(cropped)

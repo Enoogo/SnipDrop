@@ -16,17 +16,17 @@ use crate::overlay::shape::rounded_rect;
 /// 绘制面板；`current` 为当前字体族（高亮该行）。
 pub(in crate::overlay) fn render(pixmap: &mut Pixmap, panel: &FontPanel, current: &str, p: &Palette) {
     let ui = panel.ui();
-    rounded_rect(pixmap, panel.rect, ui.f(6.0), p.bg, Some(p.border));
+    rounded_rect(pixmap, panel.rect, ui.f(16.), p.container, Some(p.divider));
     for row in 0..panel.rows() {
         let Some((index, name, r)) = panel.row(row) else {
             break;
         };
         if panel.hover == Some(index) {
-            rounded_rect(pixmap, r, ui.f(4.0), p.row_hover, None);
+            rounded_rect(pixmap, r, ui.f(12.), p.row_hover, None);
         }
         let selected = name == current;
         if selected {
-            rounded_rect(pixmap, r, ui.f(4.0), p.accent_soft, None);
+            rounded_rect(pixmap, r, ui.f(12.), p.accent_soft, None);
         }
         // 每行用自己的字体渲染：所见即所选
         let spec = FontSpec {

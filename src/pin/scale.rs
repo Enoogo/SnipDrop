@@ -7,7 +7,7 @@ use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 /// 把原始像素图缩放到目标尺寸。
 /// 缩小（dw<=sw 且 dh<=sh）用整数区域平均：无混叠、纯整型快（性能优化，M2b 审查后整改）；
 /// 放大用双线性插值。源/目标均为 premultiplied 语义（tiny-skia 内部约定）。
-pub(super) fn resample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
+pub(crate) fn resample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
     if w == src.width() && h == src.height() {
         return Some(src.clone());
     }

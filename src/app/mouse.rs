@@ -52,10 +52,10 @@ pub fn message_vk(msg: u32, wparam: usize) -> Option<u32> {
     }
 }
 
-/// `AIRSNIP_DEBUG` 只读一次：`WM_INPUT` 是热路径，每次按键查环境变量不划算。
+/// `SNIPDROP_DEBUG` 只读一次：`WM_INPUT` 是热路径，每次按键查环境变量不划算。
 pub fn debug_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("AIRSNIP_DEBUG").is_some())
+    *ON.get_or_init(|| std::env::var_os("SNIPDROP_DEBUG").is_some())
 }
 
 /// 注册全局鼠标输入（Raw Input）。失败只影响鼠标热键，不阻塞启动；
@@ -71,7 +71,7 @@ pub fn install(hwnd: HWND, wanted: bool) {
     if debug_enabled() {
         // 日志不翻译（i18n:keep）；写成一行以便 `scripts/check-i18n.ps1` 识别为日志
         eprintln!(
-            "[airsnip] Raw Input 注册{}（鼠标热键）",
+            "[snipdrop] Raw Input 注册{}（鼠标热键）",
             if ok { "ok" } else { "failed" }
         );
     }

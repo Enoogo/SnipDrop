@@ -92,7 +92,7 @@ fn write_png_after_dib(pixmap: &Pixmap) {
 
 fn debug_log(msg: &str) {
     if crate::app::mouse::debug_enabled() {
-        eprintln!("[airsnip] clipboard: {msg}");
+        eprintln!("[snipdrop] clipboard: {msg}");
     }
 }
 

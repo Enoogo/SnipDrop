@@ -11,8 +11,8 @@
 //! 否则算出来的数字没有对照意义。
 //!
 //! ```powershell
-//! cargo run --example longshot-shift -- "$env:TEMP\airsnip\airsnip-longshot-failed-1-prev.png" `
-//!     "$env:TEMP\airsnip\airsnip-longshot-failed-1-new.png"
+//! cargo run --example longshot-shift -- "$env:TEMP\snipdrop\snipdrop-longshot-failed-1-prev.png" `
+//!     "$env:TEMP\snipdrop\snipdrop-longshot-failed-1-new.png"
 //! ```
 
 use std::fs::File;

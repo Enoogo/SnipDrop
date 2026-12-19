@@ -21,6 +21,10 @@ impl Corner {
 #[serde(default)]
 pub struct DropConfig {
     pub enabled: bool,
+    pub wheel_zoom: bool,
+    pub click_menu: bool,
+    pub menu_arrange: bool,
+    pub menu_edit: bool,
     pub edit: bool,
     #[serde(deserialize_with = "deserialize_scale")]
     pub percent: f32,
@@ -46,11 +50,15 @@ pub struct DropConfig {
 impl Default for DropConfig {
     fn default() -> Self {
         Self {
-            enabled: false,
+            enabled: true,
+            wheel_zoom: true,
+            click_menu: true,
+            menu_arrange: true,
+            menu_edit: true,
             edit: false,
             percent: 30.0,
             min_edge: 120,
-            enlarge: false,
+            enlarge: true,
             enlarge_edge: 160,
             animate_close: true,
             keep_files: false,
@@ -101,12 +109,17 @@ mod tests {
     #[test]
     fn drop_modes_and_scale_roundtrip() {
         let mut config = Config::default();
-        assert!(!config.drop.instant() && !config.drop.edit);
+        assert!(config.drop.instant() && !config.drop.edit);
         assert_eq!(config.drop.percent, 30.);
         assert!(!config.drop.keep_files && config.drop.shadow && config.drop.rounded);
         assert_eq!((config.drop.dwell_radius, config.drop.dwell_ms), (3, 300));
-        assert!(config.drop.animate_close && !config.drop.enlarge);
+        assert!(config.drop.animate_close && config.drop.enlarge);
         assert_eq!((config.drop.min_edge, config.drop.enlarge_edge), (120, 160));
+        let legacy: Config = toml::from_str("[drop]\nenabled = false\nenlarge = false").unwrap();
+        assert!(!legacy.drop.enabled && !legacy.drop.enlarge);
+        assert!(legacy.drop.wheel_zoom && legacy.drop.click_menu && legacy.drop.menu_arrange && legacy.drop.menu_edit);
+        assert_eq!(legacy.hotkey.copy_drop_key, super::super::UNBOUND);
+        config.drop.menu_edit = false;
         config.drop.min_edge = 210;
         config.drop.enlarge = true;
         config.drop.enlarge_edge = 300;

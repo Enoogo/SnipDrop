@@ -83,6 +83,9 @@ impl Panel {
         }
         // 文本编辑中：任何点击先提交（输入框外点击 = 结束编辑）
         super::textbox::commit(self);
+        if super::appearance::choose(self, x, y) {
+            return;
+        }
         if let Some(key) = super::info::hit(self, x, y) {
             self.end_capture();
             self.help = Some(key);
@@ -146,7 +149,7 @@ impl Panel {
         self.config.theme = t;
         self.config_dirty = true;
         let resolved = theme::resolve(t);
-        self.palette = theme::palette(resolved);
+        self.palette = crate::theme::configured(&self.config);
         super::window::apply_dark_titlebar(self.hwnd, resolved == theme::Theme::Dark);
     }
 }

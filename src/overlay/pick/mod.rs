@@ -18,9 +18,6 @@ pub(in crate::overlay) use draw::{dashed_line, draw_curve_handles};
 
 /// 曲线控制柄半径基准值（含描边，需 ≤ 对象包围盒的余量）。
 pub(in crate::overlay) const CTRL_RADIUS_BASE: f32 = 4.5;
-pub(in crate::overlay) const ACCENT: u8 = 26; // 主题蓝
-pub(in crate::overlay) const ACCENT_G: u8 = 115;
-pub(in crate::overlay) const ACCENT_B: u8 = 232;
 
 /// 选区内按下时的分流（ADR 0023 §1 / ADR 0036）：模式决定「画还是拖」，命中决定拖什么。
 ///

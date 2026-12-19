@@ -1,6 +1,6 @@
 # 第三方组件声明
 
-SnipDrop 基于 [AirSnip](https://github.com/bd-dxg/airsnip)，沿用上游图标与源码，以 **GPL-3.0-only** 发布。以下是随程序一同分发的第三方开源组件（共 81 个 crate，均由 crates.io 获取）。
+SnipDrop 的原始代码来源为 [bd-dxg](https://github.com/bd-dxg) 的 GPL 项目。本改编版以 **GPL-3.0-only** 发布。以下是随程序一同分发的第三方开源组件（共 81 个 crate，均由 crates.io 获取）。
 
 所有组件均使用宽松许可证，与 GPL-3.0-only 兼容（无 GPL-2.0-only 等不兼容条款）。清单包含运行期与构建期依赖（如 `embed-resource`）。
 
@@ -142,16 +142,11 @@ SnipDrop 基于 [AirSnip](https://github.com/bd-dxg/airsnip)，沿用上游图�
 - ISC: https://opensource.org/license/isc-license-txt
 ## 图标与美术资源
 
-应用及界面图标使用 **Material Symbols**（Apache-2.0）。上游插图保留原许可。
+界面图标使用 **Material Symbols**（Apache-2.0）。应用图标为 SnipDrop 原创 SD 字标。
 
 ### Material Symbols（Apache-2.0）
 
 - 来源：https://github.com/google/material-design-icons（`symbols/web/*/materialsymbolsoutlined`）
 - 许可证：Apache-2.0，https://www.apache.org/licenses/LICENSE-2.0
-- 使用范围为 `assets/icons/ui/` 下的 SVG。移除宽高和固定颜色，在路径上设置 `fill="currentColor"`。应用及托盘图标 `assets/icons/app.ico` 使用 Google 的 `screenshot_region`，增加主题色圆底并栅格化为多个尺寸。
-
-### 上游 AirSnip 项目美术资源
-
-- 范围为历史资源 `assets/icons/logo.svg`、`logo-small.svg`、`logo-512.png` 和 `assets/hero.webp`。
-- 许可：与项目本体一致，GPL-3.0-only。
+- 使用范围为 `assets/icons/ui/` 下的 SVG。移除宽高和固定颜色，在路径上设置 `fill="currentColor"`。
 

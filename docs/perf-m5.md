@@ -19,7 +19,7 @@
 - `perf-capture.ps1`：启动程序 → 模拟 `WM_HOTKEY(101)` 触发 5 次截图 → 模拟框选与 20 次鼠标移动（产生多帧脏区重绘）→ `Esc` 退出 → 解析日志。全程无人工干预。
 - `perf.ps1`：采样待机 CPU（`TotalProcessorTime` 增量）与 Private Working Set（性能计数器）。
 
-埋点在 `src/perf.rs`，仅在 `AIRSNIP_TIMING=1` 时记录，常态零开销（一次 `OnceLock` 读）。
+埋点在 `src/perf.rs`，仅在 `SNIPDROP_TIMING=1` 时记录，常态零开销（一次 `OnceLock` 读）。
 
 ## 结果
 
@@ -66,13 +66,13 @@
 
 | 项 | 状态 |
 |---|---|
-| 鼠标 Raw Input 的移动开销（ADR 0019） | **未实测**。`RIDEV_INPUTSINK` 会让 airsnip 收到每一个鼠标移动批次的 `WM_INPUT`（125–1000 Hz），每次多一次 `GetRawInputData`（约 48 字节拷贝）与一次 `pressed_vk` 判断。待机（不碰鼠标）无消息，不影响 0% CPU 红线；需要测的是「持续移动鼠标时」的增量。方法：`scripts/perf.ps1 -Seconds 30` 分别在静止与持续画圈移动鼠标两种状态下跑，对比 CPU 占用差 |
+| 鼠标 Raw Input 的移动开销（ADR 0019） | **未实测**。`RIDEV_INPUTSINK` 会让 snipdrop 收到每一个鼠标移动批次的 `WM_INPUT`（125–1000 Hz），每次多一次 `GetRawInputData`（约 48 字节拷贝）与一次 `pressed_vk` 判断。待机（不碰鼠标）无消息，不影响 0% CPU 红线；需要测的是「持续移动鼠标时」的增量。方法：`scripts/perf.ps1 -Seconds 30` 分别在静止与持续画圈移动鼠标两种状态下跑，对比 CPU 占用差 |
 
 ## 复现
 
 ```powershell
 # 管理员 PowerShell（release 版在管理员账户下会提权，脚本需与目标同权限）
-$env:AIRSNIP_TIMING = "1"
+$env:SNIPDROP_TIMING = "1"
 .\scripts\perf-capture.ps1 -Rounds 5     # 热键延迟 + 帧耗时
 .\scripts\perf.ps1 -Seconds 10           # 待机 CPU / 内存（需程序在运行）
 ```

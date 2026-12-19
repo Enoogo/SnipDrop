@@ -28,7 +28,7 @@ pub(super) fn create_window(owner: HWND, x: i32, y: i32, w: i32, h: i32) -> Resu
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
             WINDOW_CLASS,
-            w!("airsnip.menu"),
+            w!("snipdrop.menu"),
             WS_POPUP,
             x,
             y,
@@ -52,12 +52,6 @@ pub(super) fn create_window(owner: HWND, x: i32, y: i32, w: i32, h: i32) -> Resu
 pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCCREATE {
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
-    }
-    if msg == WM_DESTROY {
-        unsafe {
-            let _ = PostQuitMessage(0);
-            return DefWindowProcW(hwnd, msg, wparam, lparam);
-        }
     }
     let Some(ctx) = app_from(hwnd) else {
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };

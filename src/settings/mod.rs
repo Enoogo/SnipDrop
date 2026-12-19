@@ -31,6 +31,8 @@ pub struct Config {
     /// 界面语言（I18N-1，issue #151 / ADR 0047）：English / 简体中文 / 跟随系统。
     pub language: LangPref,
     pub theme: ThemeSetting,
+    #[serde(default)]
+    pub accent: u8,
     pub hotkey: HotkeyConfig,
     /// 覆盖层工具切换键（M3）。
     pub tool_keys: ToolKeys,
@@ -92,6 +94,7 @@ impl Default for Config {
         Self {
             language: LangPref::Auto,
             theme: ThemeSetting::Follow,
+            accent: 0,
             hotkey: HotkeyConfig::default(),
             tool_keys: ToolKeys::default(),
             hotkey_warned: false,

@@ -42,7 +42,7 @@ fn format(id: u16) -> FORMATETC {
     }
 }
 
-fn data_object(path: &Path) -> Result<IDataObject> {
+fn data_object(path: &Path, copy: bool) -> Result<IDataObject> {
     let path = std::path::absolute(path)?;
     let path = HSTRING::from(path.as_os_str());
     unsafe {
@@ -59,7 +59,7 @@ fn data_object(path: &Path) -> Result<IDataObject> {
             let _ = GlobalFree(Some(mem));
             return Err(err);
         }
-        ptr.write(DROPEFFECT_MOVE.0);
+        ptr.write(if copy { DROPEFFECT_COPY.0 } else { DROPEFFECT_MOVE.0 });
         let _ = GlobalUnlock(mem);
         let medium = STGMEDIUM {
             tymed: TYMED_HGLOBAL.0 as u32,
@@ -94,11 +94,11 @@ fn read_effect(data: &IDataObject, id: u16) -> Option<u32> {
 }
 
 #[implement(IDropSource)]
-pub(super) struct Source;
+pub(super) struct Source(pub(super) bool);
 
 impl IDropSource_Impl for Source_Impl {
     fn QueryContinueDrag(&self, escape: BOOL, buttons: MODIFIERKEYS_FLAGS) -> HRESULT {
-        if !super::motion::continue_ole(escape.as_bool()) {
+        if !super::motion::continue_ole(escape.as_bool()) || self.0 != super::actions::copy_held() {
             DRAGDROP_S_CANCEL
         } else if !buttons.contains(MK_LBUTTON) {
             DRAGDROP_S_DROP
@@ -111,11 +111,15 @@ impl IDropSource_Impl for Source_Impl {
     }
 }
 
-pub(super) fn send(path: &Path) -> Result<bool> {
+pub(super) fn send(path: &Path, copy: bool) -> Result<bool> {
     let _ole = Ole::init()?;
-    let data = data_object(path)?;
-    let effects = DROPEFFECT_MOVE | DROPEFFECT_COPY;
-    let source: IDropSource = Source.into();
+    let data = data_object(path, copy)?;
+    let effects = if copy {
+        DROPEFFECT_COPY
+    } else {
+        DROPEFFECT_MOVE | DROPEFFECT_COPY
+    };
+    let source: IDropSource = Source(copy).into();
     let mut result = DROPEFFECT_NONE;
     let status = unsafe { DoDragDrop(&data, &source, effects, &mut result) };
     status.ok()?;
@@ -151,7 +155,30 @@ mod tests {
         let file = parent.join("shot.png");
         let moved = folder.join("shot.png");
         std::fs::write(&file, b"drop-test").unwrap();
-        let data = data_object(&file).unwrap();
+        // 先复制到真实 Shell 文件夹，源文件应可供第二次投放。
+        let copy = data_object(&file, true).unwrap();
+        unsafe {
+            let dir: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(folder.as_os_str()), None).unwrap();
+            let target: IDropTarget = dir.BindToHandler(None, &BHID_SFUIObject).unwrap();
+            let mut effect = DROPEFFECT_COPY;
+            target
+                .DragEnter(&copy, MK_LBUTTON, POINTL::default(), &mut effect)
+                .unwrap();
+            assert_eq!(effect, DROPEFFECT_COPY);
+            target
+                .Drop(&copy, MODIFIERKEYS_FLAGS(0), POINTL::default(), &mut effect)
+                .unwrap();
+        }
+        for _ in 0..100 {
+            if moved.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        assert!(file.exists());
+        assert_eq!(std::fs::read(&moved).unwrap(), b"drop-test");
+        std::fs::remove_file(&moved).unwrap();
+        let data = data_object(&file, false).unwrap();
         let mut effect = DROPEFFECT_MOVE | DROPEFFECT_COPY;
         unsafe {
             let dir: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(folder.as_os_str()), None).unwrap();
@@ -183,7 +210,10 @@ mod tests {
         let _ole = Ole::init().unwrap();
         let path = std::env::temp_dir().join(format!("snipdrop-截图 {}.png", std::process::id()));
         std::fs::write(&path, b"test").unwrap();
-        let data = data_object(&path).unwrap();
+        let copy = data_object(&path, true).unwrap();
+        let id = unsafe { RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT) };
+        assert_eq!(read_effect(&copy, id as u16), Some(DROPEFFECT_COPY.0));
+        let data = data_object(&path, false).unwrap();
         unsafe {
             let id = RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT);
             assert_eq!(read_effect(&data, id as u16), Some(DROPEFFECT_MOVE.0));

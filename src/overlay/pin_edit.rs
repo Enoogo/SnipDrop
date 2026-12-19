@@ -68,3 +68,42 @@ impl super::Overlay {
         self.close();
     }
 }
+
+/// 大图只缩小编辑预览。将标注映射回原图坐标，避免二次缩放底图。
+pub(super) fn bake_full(
+    full: &tiny_skia::Pixmap,
+    objects: &[crate::editor::Object],
+    sel: super::SelRect,
+) -> tiny_skia::Pixmap {
+    use crate::editor::{Bounds, Kind};
+    let mut out = full.clone();
+    let from = Bounds {
+        x0: sel.x as f32,
+        y0: sel.y as f32,
+        x1: (sel.x + sel.w) as f32,
+        y1: (sel.y + sel.h) as f32,
+    };
+    let to = Bounds {
+        x0: 0.,
+        y0: 0.,
+        x1: full.width() as f32,
+        y1: full.height() as f32,
+    };
+    let scale = to.x1 / sel.w as f32;
+    let mut shapes = objects.to_vec();
+    for obj in &mut shapes {
+        obj.kind.remap(from, to);
+        obj.style.width *= scale;
+        match &mut obj.kind {
+            Kind::Rect { radius, .. } | Kind::Number { radius, .. } => *radius *= scale,
+            Kind::Glow { corner, .. } | Kind::Highlight { corner, .. } => *corner *= scale,
+            Kind::Blur { radius, corner, .. } => {
+                *radius *= scale;
+                *corner *= scale;
+            }
+            _ => {}
+        }
+    }
+    crate::render::bake_objects(&mut out, &shapes, (0, 0));
+    out
+}

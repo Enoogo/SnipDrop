@@ -7,9 +7,9 @@ use crate::overlay::geometry::{SelRect, in_rect};
 use crate::overlay::ui::Ui;
 
 /// 行高基准值。
-pub(super) const ROW_H_BASE: f32 = 26.0;
+pub(super) const ROW_H_BASE: f32 = 34.0;
 /// 上下内边距基准值。
-pub(super) const PAD_BASE: f32 = 4.0;
+pub(super) const PAD_BASE: f32 = 7.0;
 
 /// 一个展开中的下拉面板：几何 + 悬停项。
 #[derive(Clone, Debug)]
@@ -63,9 +63,9 @@ impl Menu {
     /// 某一项的行矩形（绘制与命中共用一份几何）。
     pub fn row_rect(&self, index: usize) -> SelRect {
         SelRect {
-            x: self.rect.x + 1,
+            x: self.rect.x + self.pad(),
             y: self.rect.y + self.pad() + index as i32 * self.row_h(),
-            w: self.rect.w - 2,
+            w: self.rect.w - self.pad() * 2,
             h: self.row_h(),
         }
     }

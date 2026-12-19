@@ -43,7 +43,8 @@ pub(super) fn draw_rect(pixmap: &mut Pixmap, sel: SelRect, ui: Ui) {
         return;
     };
     let mut paint = Paint::default();
-    paint.set_color_rgba8(ACCENT[0], ACCENT[1], ACCENT[2], 255);
+    let [r, g, b, a] = ACCENT.get();
+    paint.set_color_rgba8(r, g, b, a);
     let stroke = Stroke {
         width: line,
         ..Default::default()
@@ -86,15 +87,20 @@ pub(super) fn draw_handles(pixmap: &mut Pixmap, sel: SelRect, ui: Ui) {
         (cx, y1),
         (x1, y1),
     ] {
-        let r = size / 2;
-        let mut paint = Paint::default();
-        paint.set_color_rgba8(255, 255, 255, 255);
-        if let Some(rect) = Rect::from_xywh((hx - r) as f32, (hy - r) as f32, size as f32, size as f32) {
-            let mut pb = PathBuilder::new();
-            pb.push_rect(rect);
-            if let Some(p) = pb.finish() {
-                pixmap.fill_path(&p, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
-            }
+        let r = size as f32 * 0.61;
+        if let Some(path) = PathBuilder::from_circle(hx as f32, hy as f32, r) {
+            let white = crate::overlay::shape::paint_of([255; 4]);
+            pixmap.fill_path(&path, &white, tiny_skia::FillRule::Winding, Transform::identity(), None);
+            pixmap.stroke_path(
+                &path,
+                &crate::overlay::shape::paint_of(ACCENT.get()),
+                &Stroke {
+                    width: ui.f(1.5),
+                    ..Default::default()
+                },
+                Transform::identity(),
+                None,
+            );
         }
     }
 }

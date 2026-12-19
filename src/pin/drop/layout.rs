@@ -90,6 +90,7 @@ mod tests {
     fn proportional_thumbnails_keep_tiny_selections() {
         let mut cfg = DropConfig {
             percent: 20.,
+            enlarge: false,
             ..Default::default()
         };
         assert_eq!(scaled(1920, 1080, cfg), (384, 216));

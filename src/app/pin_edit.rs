@@ -19,6 +19,7 @@ impl App {
         if OVERLAY_RUNNING.swap(true, Ordering::AcqRel) {
             return; // 覆盖层已在运行（含另一张贴图正在编辑）
         }
+        let drop_edit = crate::pin::drop::edit::contains(pin);
         let Some((cx, cy, cw, ch, pixels)) = crate::pin::read_for_edit(pin) else {
             OVERLAY_RUNNING.store(false, Ordering::Release);
             return;
@@ -35,7 +36,7 @@ impl App {
         };
         let bar = crate::overlay::toolbar::layout_ex(
             probe,
-            1 << 20,
+            (virtual_screen().2 - ui.px(8.)).max(1),
             1 << 20,
             &crate::overlay::toolbar::Shown {
                 vis: &self.config.toolbar,
@@ -50,15 +51,33 @@ impl App {
             None,
         );
         let (margin, offset) = (ui.px(4.0), ui.px(8.0));
-        let (content_w, content_h) = (cw as i32, ch as i32);
+        let (vx, vy, vw, vh) = virtual_screen();
         // 工具栏可见性（EDT-16）：元素全隐藏时根本没有工具栏，窗口只需包住贴图
         let (bar_w, bar_h) = bar.as_ref().map(|b| (b.rect.w, b.rect.h)).unwrap_or((0, 0));
+        let mut full = None;
+        let max_w = (vw - 2 * margin).max(1);
+        let max_h = (vh - 2 * margin - bar_h - offset).max(1);
+        let scale = (max_w as f64 / cw as f64).min(max_h as f64 / ch as f64).min(1.);
+        let pixels = if drop_edit
+            && scale < 1.
+            && let Some(fit) = crate::pin::scale::resample(
+                &pixels,
+                ((cw as f64 * scale).round() as u32).max(1),
+                ((ch as f64 * scale).round() as u32).max(1),
+            ) {
+            full = Some(pixels);
+            fit
+        } else {
+            pixels
+        };
+        let (cw, ch) = (pixels.width(), pixels.height());
+        let (content_w, content_h) = (cw as i32, ch as i32);
         let win_w = content_w.max(bar_w) + margin * 2;
         let content_off_x = margin + (bar_w - content_w).max(0) / 2;
         let content_off_y = margin;
         // 高度：内容 + 间隔 + 工具栏（两行）+ 边距（编辑模式不画尺寸提示）
         let win_h = margin + content_h + if bar_h > 0 { offset + bar_h } else { 0 } + margin;
-        let (vx, vy, vw, vh) = virtual_screen();
+
         // 贴图过大、编辑窗口放不下整个屏幕：直接拒绝并提示（否则工具栏会跑到屏外，审查 P2）
         if win_w > vw || win_h > vh {
             message_box(None, crate::i18n::AppKey::PinEditTooLarge.text(), MB_OK | MB_ICONERROR);
@@ -90,7 +109,7 @@ impl App {
         // 编辑期间撤销贴图全局热键（同 start_capture）
         let _ = unsafe { UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_PIN) };
         let opts = crate::overlay::OverlayOpts {
-            palette: crate::theme::palette(crate::theme::resolve(self.config.theme)),
+            palette: crate::theme::configured(&self.config),
             tool_keys: self.config.tool_keys.clone(),
             longshot_key: self.config.hotkey.longshot_key,
             // 贴图编辑模式选区锁定（ADR 0028），快速选区天然不生效；照配置传即可
@@ -102,7 +121,10 @@ impl App {
             quick_save_key: self.config.hotkey.quick_save_key,
             quick_save_modifiers: self.config.hotkey.quick_save_modifiers,
             quick_save: self.config.quick_save.clone(),
-            drop: Default::default(),
+            drop: crate::settings::DropConfig {
+                enabled: false,
+                ..Default::default()
+            },
             visibility: self.config.toolbar.clone(),
             confirm_cancel: self.config.confirm_cancel,
             pin_key: self.config.hotkey.pin_key,
@@ -133,6 +155,8 @@ impl App {
             pin_edit: Some(crate::overlay::PinEdit {
                 rect: (content_off_x, content_off_y, cw, ch),
                 pixels,
+                full,
+                drop_edit,
                 target: pin.0 as usize,
             }),
         };

@@ -63,7 +63,7 @@ fn is_candidate(hwnd: HWND) -> bool {
 
 /// 视觉上完全透明的 `WS_EX_LAYERED` 窗口（alpha = 0，ADR 0037「已知边界」）：用户看不见它，
 /// 吸上去等于高亮一块空气。只在分层 + `LWA_ALPHA` 且 alpha == 0 时排除——`UpdateLayeredWindow`
-/// 提交像素的分层窗口（如 AirSnip 贴图）不是这组属性，保持可吸附；
+/// 提交像素的分层窗口（如 SnipDrop 贴图）不是这组属性，保持可吸附；
 /// `alpha` 非 0 的半透明浮层（桌面歌词等）在屏幕上是可见的，也不排。
 /// 查询失败按「不是透明窗口」处理（同 `is_click_through`：宁可多一个候选也别漏真窗口）。
 fn is_fully_transparent_layered(hwnd: HWND) -> bool {
@@ -97,7 +97,7 @@ fn is_invisible_layered_alpha(flags: u32, alpha: u8) -> bool {
 /// 它的扩展样式实测为 `0x0A0800A8` = TOPMOST | TRANSPARENT | TOOLWINDOW | LAYERED | COMPOSITED | NOACTIVATE。
 ///
 /// 只判 TRANSPARENT 这一位，**不加**「全屏 + TOOLWINDOW 一律排除」：那会误伤真想框全屏的用户。
-/// 任务栏、普通窗口、AirSnip 自己的贴图窗口都没有这一位（本机 Z 序枚举只筛出事件目标窗口，见 ADR 0037）。
+/// 任务栏、普通窗口、SnipDrop 自己的贴图窗口都没有这一位（本机 Z 序枚举只筛出事件目标窗口，见 ADR 0037）。
 fn is_click_through(hwnd: HWND) -> bool {
     // 查询失败返回 0，按「不是穿透层」处理——宁可多一个候选，也不要因为一次失败漏掉真窗口
     is_transparent_ex_style(unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) })
@@ -226,7 +226,7 @@ mod tests {
         // 同一个窗口去掉 TRANSPARENT：不该被排除
         assert!(!is_transparent_ex_style(0x0A08_0088));
 
-        // 普通窗口 / 任务栏 / AirSnip 贴图窗口（LAYERED 但可点）
+        // 普通窗口 / 任务栏 / SnipDrop 贴图窗口（LAYERED 但可点）
         assert!(!is_transparent_ex_style(0));
         assert!(!is_transparent_ex_style(0x0000_0100)); // 仅 WINDOWEDGE
         assert!(!is_transparent_ex_style(0x0008_0000)); // 仅 LAYERED
@@ -299,7 +299,7 @@ mod tests {
             unsafe { DefWindowProcW(hwnd, msg, w, l) }
         }
         let hinst: HINSTANCE = unsafe { GetModuleHandleW(None) }.expect("模块句柄").into();
-        let class_name = windows::core::w!("airsnip.alpha0.probe");
+        let class_name = windows::core::w!("snipdrop.alpha0.probe");
         let wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(wndproc),
@@ -314,7 +314,7 @@ mod tests {
             CreateWindowExW(
                 WS_EX_LAYERED,
                 class_name,
-                windows::core::w!("airsnip-alpha0"),
+                windows::core::w!("snipdrop-alpha0"),
                 WS_POPUP,
                 x,
                 y,

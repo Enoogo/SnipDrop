@@ -64,7 +64,7 @@ cargo run --release --example uia-probe -- follow 60        # 终端 B：把鼠�
 说明失败取决于**该点当时的目标窗口**，不是探针代码。常见成因：目标属于更高完整性级别的进程（UIPI），
 或 AppContainer / WebView2 内容区不接受非 `UIAccess` 调用方。
 
-这一点必须是 go/no-go 级的实测：**AirSnip 本体通常会提权**（manifest `highestAvailable`，管理员账户下等同 `requireAdministrator`，
+这一点必须是 go/no-go 级的实测：**截图工具 本体通常会提权**（manifest `highestAvailable`，管理员账户下等同 `requireAdministrator`，
 标准用户下为普通权限，见 ADR 0048），与探针的普通权限上下文不同，
 所以要用「普通终端 vs 管理员终端」各跑一次 `point` 对比。
 
@@ -105,7 +105,7 @@ cargo run --release --example uia-probe -- follow 60        # 终端 B：把鼠�
 **权限这一条不是障碍**：
 
 - 提权进程能查提权目标（PowerShell 的 `TermControl`）；也能查**非提权**目标（explorer 的 InputSite 面板）——
-  UIPI 只挡「低完整性查高完整性」，高查低没问题，而 AirSnip 恰好是高的一侧。
+  UIPI 只挡「低完整性查高完整性」，高查低没问题，而 截图工具 恰好是高的一侧。
 - 之前的 `E_ACCESSDENIED` 全部指向 `class=Ghost pid=16692`——**Ghost 窗口就是 Explorer 为「已无响应进程」
   创建的幽灵窗口**。UIA 对它 **3–8ms 就快速失败**，不是卡秒级。这对异步降级架构是好消息：
   卡死场景可能表现为「持续快速报错 → 降级到整窗」，而不是「查询挂住」。
@@ -141,7 +141,7 @@ cargo run --release --example uia-probe -- follow 60        # 终端 B：把鼠�
    （同一元素需连续 N 次命中才切换高亮，或按 `hwnd` + 元素缓存去重），否则高亮框会跟着鼠标抖。
    **尚未查清**是「真不稳定」还是「当时窗口本身在动」：需在窗口布局固定的前提下重跑
    `point x,y` 多次验证。
-2. **Z 序矩形命中与 UIA 命中可能不一致（待验证）**：桌面上的 `winc.exe`（pid 15980，标题 `airsnip`，
+2. **Z 序矩形命中与 UIA 命中可能不一致（待验证）**：桌面上的 `winc.exe`（pid 15980，标题 `snipdrop`，
    winit 窗口）是 `2576×1456 @-8,-8` 的全屏窗口，实测它**不是**点击穿透浮层：
    `exstyle=0x00040110`（无 `WS_EX_TRANSPARENT` / `WS_EX_LAYERED`）、`DWMWA_CLOAKED=0`、
    `GetWindowRgn=ERROR`（无窗口区域）、DWM 边框 `0,0–2560,1440`。所以「枚举认为它压住整屏、
@@ -158,7 +158,7 @@ cargo run --release --example uia-probe -- follow 60        # 终端 B：把鼠�
 
 - [ ] 多个常用程序可见时重跑 `scan`，把 ④ 的名单补到 ≥5（含资源管理器 / 记事本 / VS Code / UWP）
 - [ ] **权限对比**：普通终端 vs 管理员终端各跑一次 `point <同一坐标>`（优先选 To Do / Edge 内容区），
-      确认 `E_ACCESSDENIED` 是否与提权相关——AirSnip 本体以管理员运行，这一步决定控件捕获在真实环境里能否用
+      确认 `E_ACCESSDENIED` 是否与提权相关——截图工具 本体以管理员运行，这一步决定控件捕获在真实环境里能否用
 - [ ] `uia-hang` + `follow` 量出「无响应进程」的阻塞时长，并确认「最新请求胜出 + 超时降级」够用
 - [ ] 多屏 / 混合 DPI 下的坐标口径（当前无多屏环境，同 #127 第 4 条）
 
@@ -191,7 +191,7 @@ ApplicationFrameWindow（UWP） 层级 0
 ```
 
 关键教训：`ElementFromPoint` 在**截图覆盖层开着**时永远命中覆盖层自己
-（实测日志 `根进程 …(airsnip.overlay)`），所以它不适合本场景；
+（实测日志 `根进程 …(snipdrop.overlay)`），所以它不适合本场景；
 探针早期测的耗时数据仍然有意义（成本量级相同），但**不能用来判断「能不能拿到控件」**。
 
 
@@ -243,7 +243,7 @@ L0 BrowserRootView → L1 NonClientView → L2 BrowserFrameViewWin → L3 Browse
 
 ```
 D6 ct=50033 1254x1352@108,187 class='Chrome_WidgetWin_1' name=''
-  D7 ct=50030 1254x1352@108,187 class='' name='airsnip dom probe'    ← Document
+  D7 ct=50030 1254x1352@108,187 class='' name='snipdrop dom probe'    ← Document
     D8 ct=50020 1254x47  … name='DOM 下钻测试'
     D8 ct=50000 108x49   … name='提交按钮'
     D8 ct=50004 320x39   … name='输入框'
@@ -329,11 +329,11 @@ issue 里担心的「要不要让浏览器临时打开辅助功能」不用做�
 
 ## 第八轮实测（issue #286）：CUIAutomation8 短超时
 
-`examples/uia-hang.rs` 造无响应窗口（`airsnip.uia-hang`，626×413 @247,240），
+`examples/uia-hang.rs` 造无响应窗口（`snipdrop.uia-hang`，626×413 @247,240），
 `cargo test -- --ignored --nocapture uia_query_each_window` 逐窗口查询：
 
 ```
-airsnip.uia-hang 框626x413@247,240 → 层级 0 None 耗时 213ms 错误 Some("由于超时时间已过，该操作返回。（0x800705B4） 超时=true")
+snipdrop.uia-hang 框626x413@247,240 → 层级 0 None 耗时 213ms 错误 Some("由于超时时间已过，该操作返回。（0x800705B4） 超时=true")
 Ghost 框626x413@247,240 → 层级 1 Some((248, 271, 624, 381)) 耗时 2ms 错误 None
 Chrome_WidgetWin_1 框2512x1440@0,0 → 层级 12 Some((704, 691, 850, 87)) 耗时 159ms 错误 None
 Shell_TrayWnd 框48x1440@2512,0 → 层级 1 Some((2512, 655, 48, 88)) 耗时 31ms 错误 None

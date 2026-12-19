@@ -85,8 +85,8 @@
 
 ### 6. 排障埋点
 
-`AIRSNIP_DEBUG=1` 时每拍多记三个量，并在可疑时刻把「上一帧 / 当前帧」落成 PNG
-（`%TEMP%\airsnip-longshot-{.png}`，单次会话最多 6 对）：
+`SNIPDROP_DEBUG=1` 时每拍多记三个量，并在可疑时刻把「上一帧 / 当前帧」落成 PNG
+（`%TEMP%\snipdrop-longshot-{.png}`，单次会话最多 6 对）：
 
 | 字段 | 含义 | 怎么用 |
 |---|---|---|
@@ -135,5 +135,5 @@
 - `engine`：新增「失败不换参考帧，下一帧还能接上」「第二帧静止、首次真实滚动才拆页眉/页脚」
   「**带 GIF 头像的论坛帖子页逐段拼入**（issue #196：头像每帧都在变、沿页面重复出现）」
   三个用例；原有「带页眉页脚滚动拼接」「向上滚动前置」「高度上限」「撤销」用例全部保持通过。
-- 真实页面复验仍待维护者用 `AIRSNIP_DEBUG=1` 的 `%TEMP%\airsnip-longshot.log` 中的 `push:` 行确认
+- 真实页面复验仍待维护者用 `SNIPDROP_DEBUG=1` 的 `%TEMP%\snipdrop-longshot.log` 中的 `push:` 行确认
   （关注 `confident=false` 出现在哪些位移上）。

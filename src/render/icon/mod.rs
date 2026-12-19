@@ -117,7 +117,33 @@ mod tests {
     }
 }
 
-/// 用与设置窗口相同的 Material Symbol 生成多尺寸 Windows 图标。
+/// SD 字标的 SVG 同时用于设置页和多分辨率 Windows 图标。
+pub fn logo(pm: &mut Pixmap, x: f32, y: f32, side: f32) {
+    static MARK: OnceLock<svg::SvgIcon> = OnceLock::new();
+    let glyph = MARK.get_or_init(|| svg::parse(include_str!("../../../assets/icons/logo.svg")));
+    let tr = Transform::from_translate(x, y).pre_scale(side / 128., side / 128.);
+    for (i, (path, rule)) in glyph.paths.iter().enumerate() {
+        let mut paint = Paint::default();
+        if i == 0 {
+            paint.shader = tiny_skia::LinearGradient::new(
+                tiny_skia::Point::from_xy(2., 2.),
+                tiny_skia::Point::from_xy(101., 126.),
+                vec![
+                    tiny_skia::GradientStop::new(0., tiny_skia::Color::from_rgba8(134, 237, 172, 255)),
+                    tiny_skia::GradientStop::new(1., tiny_skia::Color::from_rgba8(24, 184, 144, 255)),
+                ],
+                tiny_skia::SpreadMode::Pad,
+                Transform::identity(),
+            )
+            .unwrap();
+        } else if i == 2 {
+            paint.set_color_rgba8(248, 255, 241, 255);
+        } else {
+            paint.set_color_rgba8(7, 62, 57, 255);
+        }
+        pm.fill_path(path, &paint, *rule, tr, None);
+    }
+}
 #[test]
 #[ignore = "builds the application icon in target"]
 fn manual_application_icon() {
@@ -127,22 +153,10 @@ fn manual_application_icon() {
     for n in sizes {
         let mut pix = Pixmap::new(n, n).unwrap();
         let side = n as f32;
-        let bg = tiny_skia::PathBuilder::from_circle(side / 2., side / 2., side / 2.).unwrap();
-        pix.fill_path(
-            &bg,
-            &crate::overlay::shape::paint_of(crate::theme::LIGHT.accent),
-            tiny_skia::FillRule::Winding,
-            Transform::identity(),
-            None,
-        );
-        draw(
-            &mut pix,
-            Icon::Capture,
-            side * 0.515,
-            side * 0.515,
-            side * 0.90,
-            [255; 4],
-        );
+        logo(&mut pix, 0., 0., side);
+        if n == 32 {
+            pix.save_png("target/tray-icon.png").unwrap();
+        }
         let png = pix.encode_png().unwrap();
         ico.extend([n as u8, n as u8, 0, 0, 1, 0, 32, 0]);
         ico.extend((png.len() as u32).to_le_bytes());
@@ -151,4 +165,7 @@ fn manual_application_icon() {
     }
     ico.extend(images);
     std::fs::write("target/app.ico", ico).unwrap();
+    let mut big = Pixmap::new(512, 512).unwrap();
+    logo(&mut big, 0., 0., 512.);
+    big.save_png("target/logo-512.png").unwrap();
 }

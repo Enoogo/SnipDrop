@@ -46,14 +46,14 @@ pub enum PinPosition {
 /// 保存文件名模板（OUT-2）：保存对话框预填的文件名，可在设置面板选择。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum NameStyle {
-    /// `airsnip-20241231-235959`（日期 + 时间，默认）。
+    /// `snipdrop-20241231-235959`（日期 + 时间，默认）。
     #[default]
     #[serde(rename = "datetime")]
     DateTime,
     /// `1735689599123`（Unix 毫秒时间戳）。
     #[serde(rename = "timestamp")]
     Timestamp,
-    /// `airsnip-20241231`（仅日期）。
+    /// `snipdrop-20241231`（仅日期）。
     #[serde(rename = "date")]
     Date,
 }

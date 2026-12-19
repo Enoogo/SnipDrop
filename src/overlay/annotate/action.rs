@@ -105,6 +105,7 @@ impl crate::overlay::Overlay {
             // OUT-1：复制按钮 → 复制到剪贴板并关闭覆盖层（不复绘）
             toolbar::Action::Copy => return self.on_copy(),
             // OUT-2：保存按钮 → 弹另存为对话框并关闭覆盖层（不复绘）
+            toolbar::Action::Save | toolbar::Action::QuickSave if self.drop_edit => return self.on_pin_edit_done(),
             toolbar::Action::Save => return self.on_save(),
             // OUT-2 / ADR 0041：快速保存按钮 → 按模板路径直接落盘（不复绘）
             toolbar::Action::QuickSave => return self.on_quick_save(),

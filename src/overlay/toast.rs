@@ -25,8 +25,8 @@ pub(super) const SHOW_MS: u64 = 2000;
 /// 深色不透明底 + 白字：在任意截图内容上都清晰，不随主题变化。
 const BG: [u8; 4] = [32, 32, 32, 238];
 const FG: [u8; 4] = [255, 255, 255, 255];
-const BORDER: [u8; 4] = [26, 115, 232, 200];
-const RADIUS_BASE: f32 = 8.0;
+use super::shape::ACCENT;
+const RADIUS_BASE: f32 = 16.0;
 const PAD_X_BASE: f32 = 14.0;
 const PAD_Y_BASE: f32 = 8.0;
 const FONT_BASE: f32 = 14.0;
@@ -126,7 +126,7 @@ pub(super) fn toast_rect(text: &str, anchor: SelRect, vw: i32, vh: i32, ui: Ui) 
 
 /// 绘制提示（屏幕显示层，不进导出烘焙）。
 pub(super) fn draw(pixmap: &mut Pixmap, toast: &Toast, ui: Ui) {
-    rounded_rect(pixmap, toast.rect, ui.f(RADIUS_BASE), BG, Some(BORDER));
+    rounded_rect(pixmap, toast.rect, ui.f(RADIUS_BASE), BG, Some(ACCENT.get()));
     let spec = FontSpec::new(ui.f(FONT_BASE));
     let (tw, th) = dwrite::measure(&toast.text, &spec);
     let x = toast.rect.x as f32 + (toast.rect.w as f32 - tw) / 2.0;

@@ -32,7 +32,7 @@ pub(super) fn toolbar_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
         for (i, slot) in g.slots().iter().enumerate() {
             let (col, line) = (i as i32 % cols, i as i32 / cols);
             let x = left + col * (cell_w + gap);
-            let cell = mk_toggle_cell(
+            let mut cell = mk_toggle_cell(
                 RowId::Toolbar(*slot),
                 slot.label(),
                 x,
@@ -41,6 +41,8 @@ pub(super) fn toolbar_rows(mut y: i32, s: f32, items: &mut Vec<Item>) {
                 row_h,
                 s,
             );
+            cell.label_pad += (34. * s) as i32;
+            cell.hover = cell.rect;
             items.push(Item::Row(cell));
         }
         y += g.slots().len().div_ceil(cols as usize) as i32 * row_h;
@@ -84,7 +86,7 @@ fn compute_columns(lang: crate::i18n::Lang, s: f32, width: i32) -> usize {
         .unwrap_or(0);
     for cols in (2..=ToolbarGroup::MAX_COLUMNS).rev() {
         let cell_w = (width - gap * (cols as i32 - 1)) / cols as i32;
-        if need + 2 * cellpad + toggle <= cell_w {
+        if need + 2 * cellpad + toggle + (34. * s) as i32 <= cell_w {
             return cols;
         }
     }
@@ -125,8 +127,8 @@ mod tests {
     #[test]
     fn toolbar_columns_follow_label_width() {
         let width = W - NAV_W - PAD * 2;
-        assert_eq!(toolbar_columns(Lang::ZhHans, 1.0, width), 5, "中文应保持 5 列");
-        assert_eq!(toolbar_columns(Lang::En, 1.0, width), 4, "英文应降到 4 列");
+        assert_eq!(toolbar_columns(Lang::ZhHans, 1.0, width), 3, "中文三列显示工具图标");
+        assert_eq!(toolbar_columns(Lang::En, 1.0, width), 3, "英文三列显示工具图标");
     }
 
     /// 两种语言 × 四档缩放：每格的「标签 + 开关」都装得进单元格（不靠省略号掩盖溢出）。
@@ -146,7 +148,7 @@ mod tests {
                     let label = slot.label_in(lang);
                     let (lw, _) = text::measure(label, &spec);
                     assert!(
-                        lw as i32 + 2 * cellpad + toggle <= cell_w,
+                        lw as i32 + 2 * cellpad + toggle + (34. * s) as i32 <= cell_w,
                         "{lang:?} @{s}x：标签「{label}」量宽 {lw} 放不进单元格 \
                          （cell_w {cell_w}，标签区 {}）",
                         cell_w - 2 * cellpad - toggle

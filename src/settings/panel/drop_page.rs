@@ -31,6 +31,7 @@ pub(super) fn disabled(panel: &Panel, id: RowId) -> bool {
     panel.section == Section::Drop
         && id != RowId::DropEnabled
         && (!panel.config.drop.enabled
+            || (matches!(id, RowId::DropArrange | RowId::DropMenuEdit) && !panel.config.drop.click_menu)
             || (id == RowId::DropEnlargeEdge && !panel.config.drop.enlarge)
             || (id == RowId::DropRadius && !panel.config.drop.rounded)
             || (id == RowId::DropRepulsion && panel.config.drop.allow_overlap))

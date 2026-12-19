@@ -48,14 +48,14 @@ impl Tip {
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(def_proc),
                 hInstance: hinstance,
-                lpszClassName: w!("airsnip.longshot.tip"),
+                lpszClassName: w!("snipdrop.longshot.tip"),
                 ..Default::default()
             };
             let _ = RegisterClassW(&wc);
             let hwnd = CreateWindowExW(
                 // WS_EX_TRANSPARENT：鼠标穿透，悬停不会因为气泡盖住而丢失
                 WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-                w!("airsnip.longshot.tip"),
+                w!("snipdrop.longshot.tip"),
                 w!(""),
                 WS_POPUP,
                 0,

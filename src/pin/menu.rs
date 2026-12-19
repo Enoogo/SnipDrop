@@ -2,9 +2,9 @@
 //! 贴图右键菜单（PIN-4）：编辑、复制、保存、关闭、关闭全部。
 //! 导出像素：去除阴影扩展、premultiplied → straight 还原（经 `pixmap_of`）。
 
+use crate::app::popmenu;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::PCWSTR;
 
 use super::window::PinWindow;
 
@@ -14,43 +14,30 @@ const IDM_PIN_SAVE: usize = 41002;
 const IDM_PIN_CLOSE: usize = 41003;
 const IDM_PIN_CLOSE_ALL: usize = 41004;
 
-/// 显示右键菜单并分发动作（TrackPopupMenu 模态，内部自带消息循环）。
+/// 显示右键菜单并分发动作（使用共享弹出菜单）。
 pub(super) fn on_context_menu(win: &mut PinWindow) {
     use crate::i18n::OverlayKey as O;
     let hwnd = win.hwnd();
-    // 文案随界面语言（I18N-2 / ADR 0047）：`AppendMenuW` 要 NUL 结尾的宽串，
-    // 不能再用编译期常量 `w!("编辑")`。先全部构造好，再逐个传指针（串要活到调用结束）。
-    let labels = [
-        O::PinMenuEdit.text(),
-        O::PinMenuCopy.text(),
-        O::PinMenuSave.text(),
-        O::PinMenuClose.text(),
-        O::PinMenuCloseAll.text(),
+    let items = [
+        (IDM_PIN_EDIT, O::PinMenuEdit, false),
+        (IDM_PIN_COPY, O::PinMenuCopy, false),
+        (IDM_PIN_SAVE, O::PinMenuSave, false),
+        (IDM_PIN_CLOSE, O::PinMenuClose, true),
+        (IDM_PIN_CLOSE_ALL, O::PinMenuCloseAll, false),
     ]
-    .map(|s| s.encode_utf16().chain([0]).collect::<Vec<u16>>());
-    let selected = unsafe {
-        let mut pt = std::mem::zeroed();
-        let _ = GetCursorPos(&mut pt);
-        let menu = CreatePopupMenu().ok();
-        let Some(menu) = menu else { return };
-        let _ = AppendMenuW(menu, MF_STRING, IDM_PIN_EDIT, PCWSTR(labels[0].as_ptr()));
-        let _ = AppendMenuW(menu, MF_STRING, IDM_PIN_COPY, PCWSTR(labels[1].as_ptr()));
-        let _ = AppendMenuW(menu, MF_STRING, IDM_PIN_SAVE, PCWSTR(labels[2].as_ptr()));
-        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-        let _ = AppendMenuW(menu, MF_STRING, IDM_PIN_CLOSE, PCWSTR(labels[3].as_ptr()));
-        let _ = AppendMenuW(menu, MF_STRING, IDM_PIN_CLOSE_ALL, PCWSTR(labels[4].as_ptr()));
-        let cmd = TrackPopupMenu(
-            menu,
-            TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
-            pt.x,
-            pt.y,
-            None,
-            hwnd,
-            None,
-        );
-        let _ = DestroyMenu(menu);
-        cmd.0 as usize
+    .into_iter()
+    .map(|(id, label, separator_before)| popmenu::Item {
+        id,
+        text: label.text(),
+        separator_before,
+    })
+    .collect();
+    let Some(selected) = popmenu::popup(hwnd, items, crate::theme::menu_theme()) else {
+        return;
     };
+    if !unsafe { IsWindow(Some(hwnd)) }.as_bool() {
+        return;
+    }
     match selected {
         // 进入标注编辑（ADR 0028，issue #56）：与贴图内按空格等价
         IDM_PIN_EDIT => super::request_edit(hwnd),

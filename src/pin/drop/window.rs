@@ -45,6 +45,9 @@ pub(super) fn create(instance: HINSTANCE) -> Result<HWND> {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_TIMER if wp.0 == close::TIMER => close::tick(hwnd),
+        WM_MOUSEWHEEL if !motion::active(hwnd) && !close::closing(hwnd) => {
+            super::actions::wheel(hwnd, (wp.0 >> 16) as i16, lp)
+        }
         WM_NCHITTEST if close::closing(hwnd) => return LRESULT(HTTRANSPARENT as isize),
         WM_MOUSEMOVE | WM_MOUSELEAVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP if close::closing(hwnd) => {}
         WM_NCHITTEST => {

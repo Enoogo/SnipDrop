@@ -12,7 +12,7 @@ use windows::core::{PCWSTR, w};
 use super::Overlay;
 use super::{cursor, wndproc};
 
-const WINDOW_CLASS: PCWSTR = w!("airsnip.overlay");
+const WINDOW_CLASS: PCWSTR = w!("snipdrop.overlay");
 
 impl Overlay {
     /// 注册窗口类并创建覆盖窗口。
@@ -36,7 +36,7 @@ impl Overlay {
                 // 否则窗口无输入焦点，WM_KEYDOWN/WM_HOTKEY 之外的键（如 Esc、回车）收不到（M3）。
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
                 WINDOW_CLASS,
-                w!("airsnip.overlay"),
+                w!("snipdrop.overlay"),
                 WS_POPUP,
                 0,
                 0,
@@ -54,7 +54,7 @@ impl Overlay {
                 )
             })?;
             if crate::perf::enabled() {
-                eprintln!("[airsnip] 建窗：CreateWindowEx {:?}", t_reg.elapsed());
+                eprintln!("[snipdrop] 建窗：CreateWindowEx {:?}", t_reg.elapsed());
             }
             Ok(hwnd)
         }

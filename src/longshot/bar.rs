@@ -411,7 +411,7 @@ mod tests {
                     hover: None,
                 };
                 render(&mut px, &bar, &state, &crate::theme::LIGHT);
-                let path = std::env::temp_dir().join(format!("airsnip-bar-{lang:?}-{name}.png"));
+                let path = std::env::temp_dir().join(format!("snipdrop-bar-{lang:?}-{name}.png"));
                 std::fs::write(&path, px.encode_png().expect("png")).expect("写入 dump");
                 eprintln!("已输出 {path:?}");
             }
@@ -454,7 +454,7 @@ mod tests {
                 hover: Some(Button::Done),
             };
             render(&mut px, &bar, &state, palette);
-            let path = std::env::temp_dir().join(format!("airsnip-longshot-bar-{name}.png"));
+            let path = std::env::temp_dir().join(format!("snipdrop-longshot-bar-{name}.png"));
             std::fs::write(&path, px.encode_png().expect("png")).expect("写入 dump");
             eprintln!("已输出 {path:?}");
         }

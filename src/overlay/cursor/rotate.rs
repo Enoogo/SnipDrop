@@ -218,7 +218,7 @@ mod tests {
                     out.pixels_mut()[(y * w * z + x) as usize] = px;
                 }
             }
-            let path = std::env::temp_dir().join(format!("airsnip-rotate-cursor-{s}.png"));
+            let path = std::env::temp_dir().join(format!("snipdrop-rotate-cursor-{s}.png"));
             std::fs::write(&path, out.encode_png().unwrap()).unwrap();
             eprintln!("已输出 {path:?}");
         }

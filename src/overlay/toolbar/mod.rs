@@ -5,6 +5,7 @@
 pub(crate) mod badgemenu;
 pub(crate) mod colorpanel;
 mod draw;
+pub(crate) use draw::swatch;
 mod draw_water;
 pub(crate) mod fontlist;
 mod label;
@@ -25,9 +26,9 @@ use crate::overlay::ui::Ui;
 use crate::theme::Palette;
 
 /// 第一行高度（工具 / 颜色 / 开关 / 输出按钮）。
-const H_BASE: f32 = 34.0;
+const H_BASE: f32 = 46.0;
 /// 文本第二行高度（EDT-4：字体族 / 粗体 / 斜体 / 字号）。
-const H2_BASE: f32 = 30.0;
+const H2_BASE: f32 = 40.0;
 /// 两行之间的间距。
 const ROW_GAP_BASE: f32 = 3.0;
 /// 字体族按钮宽度（超出时截断加省略号）。
@@ -35,15 +36,15 @@ pub(super) const FONT_BTN_W_BASE: f32 = 132.0;
 /// 字号显示格宽度。
 const SIZE_W_BASE: f32 = 34.0;
 /// 方形按钮边长（工具、撤销、开关）。
-const BTN_BASE: f32 = 26.0;
+const BTN_BASE: f32 = 30.0;
 /// 色块边长。
-const SW_BASE: f32 = 22.0;
+const SW_BASE: f32 = 30.0;
 /// 元素间距。
 const GAP_BASE: f32 = 4.0;
 /// 组分隔区宽度。
 const SEP_BASE: f32 = 9.0;
 /// 内边距。
-const PAD_BASE: f32 = 5.0;
+const PAD_BASE: f32 = 9.0;
 /// 序号格子右下角下拉三角的边长（EDT-20）：格子不因此加宽。
 const BADGE_CORNER_BASE: f32 = 9.0;
 /// 水印第二行文字按钮宽度（文字 / 图片 / 单个 / 平铺 / 换图）。
@@ -259,7 +260,17 @@ pub(super) fn slider_value_w(ui: Ui) -> i32 {
 }
 
 /// 工具 → 图标（`draw` 与工具栏页共用一份映射）。
-pub(super) fn tool_icon(tool: Tool) -> crate::render::icon::Icon {
+pub(crate) fn badge_icon(mark: crate::editor::BadgeMark) -> crate::render::icon::Icon {
+    use crate::editor::Badge;
+    use crate::render::icon::Icon;
+    match mark.sample() {
+        Badge::Num(_) => Icon::Number,
+        Badge::Check => Icon::Check,
+        Badge::Cross => Icon::Cross,
+    }
+}
+
+pub(crate) fn tool_icon(tool: Tool) -> crate::render::icon::Icon {
     use crate::render::icon::Icon;
     match tool {
         Tool::Rect => Icon::Rect,
@@ -488,18 +499,14 @@ mod tests {
         }
     }
 
-    /// 已知限制（EDT-16）：工具栏比屏幕还宽时只能从左边距开始画，右侧被裁（**不**引入换行、
-    /// 也**不**改为右对齐）。这是「工具栏元素全可见」的副作用，已写入 README「已知限制」
-    /// 与 ADR 0033：用户的出路是隐藏不用的元素（见下一条测试）。
-    /// 用 1280×720@200%：加线型格子（EDT-18）后 1366×768@200% 也会超出一格
-    /// （维护者明确不考虑该组合），更小的屏更是必超。
+    /// 高 DPI 下按所在屏幕的可用宽度缩小工具栏。
     #[test]
-    fn bar_wider_than_screen_is_left_aligned() {
+    fn bar_scales_to_fit_high_dpi_screen() {
         let (vw, vh) = (1280, 720);
         let ui = Ui::from_dpi(192);
         let bar = layout(sel(100, 100, 400, 300), vw, vh, &all(), true, ui);
-        assert!(bar.rect.w > vw, "该组合下工具栏确实比屏幕宽：{}", bar.rect.w);
-        assert_eq!(bar.rect.x, ui.px(4.0), "不得从负坐标开始画（右侧被裁而非左侧）");
+        assert!(bar.rect.x >= 0 && bar.rect.x + bar.rect.w <= vw);
+        assert_eq!(bar.hits.last().unwrap().1, Action::FontLarger);
         assert!(
             bar.rect.y >= 0 && bar.rect.y + bar.rect.h <= vh,
             "纵向仍应完整落在屏幕内"
@@ -823,7 +830,7 @@ mod tests {
         let mut pm = Pixmap::new(800, 400).unwrap();
         pm.fill(tiny_skia::Color::from_rgba8(30, 30, 30, 255));
         draw(&mut pm, &bar, &state, crate::theme::palette(crate::theme::Theme::Dark));
-        let path = std::env::temp_dir().join("airsnip-toolbar.png");
+        let path = std::env::temp_dir().join("snipdrop-toolbar.png");
         std::fs::write(&path, pm.encode_png().expect("png")).expect("写入 dump");
         eprintln!("已输出 {path:?}");
 
@@ -846,7 +853,7 @@ mod tests {
         let mut pm = Pixmap::new(800, 400).unwrap();
         pm.fill(tiny_skia::Color::from_rgba8(30, 30, 30, 255));
         draw(&mut pm, &bar, &state, crate::theme::palette(crate::theme::Theme::Dark));
-        let path = std::env::temp_dir().join("airsnip-toolbar-water.png");
+        let path = std::env::temp_dir().join("snipdrop-toolbar-water.png");
         std::fs::write(&path, pm.encode_png().expect("png")).expect("写入 dump");
         eprintln!("已输出 {path:?}");
     }

@@ -159,7 +159,7 @@ impl Panel {
             return false;
         }
         let resolved = theme::resolve(ThemeSetting::Follow);
-        let next = theme::palette(resolved);
+        let next = crate::theme::configured(&self.config);
         // 调色板是常量引用：同一主题必为同一地址
         if std::ptr::eq(self.palette, next) {
             return false;

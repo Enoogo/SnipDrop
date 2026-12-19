@@ -8,7 +8,7 @@
 ## 背景
 
 长截图出问题（#196 / #129 / #157）时唯一能定位的手段是看日志与帧：`longshot/debug.rs`
-在 `AIRSNIP_DEBUG=1` 下把每步状态写进日志、把可疑帧对落成 PNG。但这套流程要求用户退出托盘、
+在 `SNIPDROP_DEBUG=1` 下把每步状态写进日志、把可疑帧对落成 PNG。但这套流程要求用户退出托盘、
 开 PowerShell、`cd` 到安装目录、设环境变量再启动——**报问题的用户不是开发者**，
 七步图文教程之后多数人还是会放弃，我们只能靠「你能不能再说得具体点」猜问题。
 
@@ -40,7 +40,7 @@
 
 ### 2. 文本常开，高成本帧抽样留在环境变量下
 
-`AIRSNIP_DEBUG` 从「开关」降级为「更详细的采样台阶」（`debug::verbose()`）：
+`SNIPDROP_DEBUG` 从「开关」降级为「更详细的采样台阶」（`debug::verbose()`）：
 
 - **文本日志**（每拍一行 `push: offset=… info=… changed=…%`）常开。`changed_ratio` 同时是
   「画面变了却判没动」的判据，本来就得每拍算，O(行数) 比较、微秒级。
@@ -49,17 +49,17 @@
 - **每 25 拍的时间序列抽样**（`seq`）只在 `verbose()` 下做：4K 全屏 PNG 编码几十毫秒一张，
   每 25 拍一次会被感知为卡顿，而它服务的是「开发者人眼看时间序列」，不是普通用户报问题的必需品。
 
-### 3. 日志目录 `%TEMP%\airsnip\`，4MB 轮转
+### 3. 日志目录 `%TEMP%\snipdrop\`，4MB 轮转
 
 原来日志直接落 `%TEMP%` 根目录。那个目录在任何机器上都有几百个文件，「打开日志文件夹」
-等于把用户丢进噪音里。改为 `%TEMP%\airsnip\`（`debug::log_dir()`，调用即 `create_dir_all`），
+等于把用户丢进噪音里。改为 `%TEMP%\snipdrop\`（`debug::log_dir()`，调用即 `create_dir_all`），
 日志与 PNG 都在里面。
 
 体积：写入时累计已写字节（首次打开从文件现有大小起算，上一次运行留下的也算），
 超过 4MB 就把日志改名成 `.log.1`（覆盖更旧的一份）并重开。不引入定时器、不新增线程，
 判定在写入路径上，最坏情况多一次 `rename`。
-`scripts/` 里只有 `perf-capture.ps1`（`airsnip-perf.log`）与 `gen-third-party.ps1`
-（`airsnip-meta.json`）用 `%TEMP%` 根目录，文件名不冲突、不受影响。
+`scripts/` 里只有 `perf-capture.ps1`（`snipdrop-perf.log`）与 `gen-third-party.ps1`
+（`snipdrop-meta.json`）用 `%TEMP%` 根目录，文件名不冲突、不受影响。
 
 ### 4. 面板只留一行按钮
 
@@ -75,9 +75,9 @@
 
 ### 5. 反馈文本写日志路径，不写开关状态
 
-「我要反馈」复制文本的开关行末项为 `长截图日志 %TEMP%\airsnip`——比「诊断日志 开/关」
+「我要反馈」复制文本的开关行末项为 `长截图日志 %TEMP%\snipdrop`——比「诊断日志 开/关」
 更有用：直接告诉我们去哪拿文件。**写字面 `%TEMP%` 而不是展开后的真实路径**：
-后者含用户名（`C:\Users\<名字>\AppData\Local\Temp\airsnip`），而这份文本刻意不带用户目录
+后者含用户名（`C:\Users\<名字>\AppData\Local\Temp\snipdrop`），而这份文本刻意不带用户目录
 （`report_is_compact_and_private` 守门）。
 
 ## 未采纳方案
@@ -99,13 +99,13 @@
 - 设置面板「通用」页 7 → 8 行（362 → 408），面板固定高 520 不变；
   `panel_stays_landscape_for_every_section` 与 `each_section_has_its_rows` 守门。
 - 行为变化（对普通用户）：长截图会话现在总会写日志；画面快照在异常时刻自动落盘
-  （上限 6 对/进程）。`AIRSNIP_DEBUG=1` 仍可用于每 25 拍的时间序列抽样。
-- 「我要反馈」文本第三行末项 `长截图日志 %TEMP%\airsnip`（三行结构不变，
+  （上限 6 对/进程）。`SNIPDROP_DEBUG=1` 仍可用于每 25 拍的时间序列抽样。
+- 「我要反馈」文本第三行末项 `长截图日志 %TEMP%\snipdrop`（三行结构不变，
   `render_is_three_lines` 守门）。
 - **测试隔离**：`debug::enabled()` 生产恒真、`cfg!(test)` 下恒假。拼接用例的模拟帧源
   几毫秒就能跑几十拍，不关会把真实用户的日志写成一团噪音（实测混过 258 行测试日志，
   还丢下一对 164B / 1469B 的失败帧 PNG，用户看到会以为程序坏了），
   也会让「打开日志文件夹」这个功能自己显得像 bug。
-- 测试：日志目录是 `%TEMP%\airsnip` 且被创建、轮转让位并覆盖 `.1`、首开从现有大小起算、
-  `verbose()` 跟随 `AIRSNIP_DEBUG`、按钮文案不被更新状态盖掉、反馈文本带日志路径且不含用户目录、
+- 测试：日志目录是 `%TEMP%\snipdrop` 且被创建、轮转让位并覆盖 `.1`、首开从现有大小起算、
+  `verbose()` 跟随 `SNIPDROP_DEBUG`、按钮文案不被更新状态盖掉、反馈文本带日志路径且不含用户目录、
   通用页标签不压控件、离屏渲染该行有墨。

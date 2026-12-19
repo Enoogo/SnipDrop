@@ -6,10 +6,10 @@
 
 ## 背景
 
-用户反馈：解压双击 `airsnip.exe` 后弹系统错误框——
+用户反馈：解压双击 `snipdrop.exe` 后弹系统错误框——
 
 ```
-airsnip.exe - 系统错误
+snipdrop.exe - 系统错误
 由于找不到 VCRUNTIME140.dll，无法继续执行代码。重新安装程序可能会解决此问题。
 ```
 

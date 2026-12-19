@@ -70,14 +70,14 @@ impl LineMenu {
 /// 绘制下拉：底板 + 三项样本；当前项填强调底色，悬停项填悬停底色。
 pub(in crate::overlay) fn render(pixmap: &mut Pixmap, menu: &LineMenu, current: LineStyle, p: &Palette) {
     let ui = menu.ui();
-    rounded_rect(pixmap, menu.menu.rect, ui.f(7.0), p.bg, Some(p.border));
+    rounded_rect(pixmap, menu.menu.rect, ui.f(16.), p.container, Some(p.divider));
     for (i, style) in LineStyle::ALL.iter().enumerate() {
         let r = menu.row_rect(i);
         let active = *style == current;
         let hovered = menu.hovered(i);
         if active || hovered {
             let fill = if active { p.accent_soft } else { p.row_hover };
-            rounded_rect(pixmap, r, ui.f(5.0), fill, None);
+            rounded_rect(pixmap, r, ui.f(12.), fill, None);
         }
         let color = if active { p.accent } else { p.icon };
         line::draw_sample(pixmap, r, *style, color, ui);

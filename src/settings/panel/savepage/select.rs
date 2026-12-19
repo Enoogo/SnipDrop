@@ -17,8 +17,11 @@ use super::super::controls::{CONTENT_HEADER_H, Item, Layout, PAD, Row, RowId, W}
 use super::super::draw::draw_text;
 
 /// 下拉候选（顺序即列表顺序，索引用于写回）。
+use crate::settings::{PinPosition, UiScale};
 pub(super) fn select_options(id: RowId) -> Vec<&'static str> {
     match id {
+        RowId::PinLocation => vec![K::GeneralPinOriginal.text(), K::GeneralPinCenter.text()],
+        RowId::UiScale => UiScale::ALL.iter().map(|m| m.title()).collect(),
         RowId::QuickFormat => SaveFormat::ALL.iter().map(|f| f.title()).collect(),
         RowId::QuickOnExist => ExistingFile::ALL.iter().map(|e| e.title()).collect(),
         // 界面语言（I18N-1 / ADR 0047）：「跟随系统」随界面语言翻译，语言自称不翻译
@@ -42,6 +45,11 @@ fn lang_label(pref: LangPref) -> &'static str {
 /// 当前选中的下标。
 pub(super) fn select_index(panel: &Panel, id: RowId) -> usize {
     match id {
+        RowId::PinLocation => usize::from(panel.config.pin_position == PinPosition::Center),
+        RowId::UiScale => UiScale::ALL
+            .iter()
+            .position(|m| *m == panel.config.ui_scale)
+            .unwrap_or_default(),
         RowId::QuickFormat => SaveFormat::ALL
             .iter()
             .position(|f| *f == panel.config.quick_save.format)
@@ -71,6 +79,18 @@ pub(super) fn select_value(panel: &Panel, id: RowId) -> &'static str {
 /// 写回选中项（并标记待应用）。
 pub(super) fn apply_option(panel: &mut Panel, id: RowId, index: usize) {
     match id {
+        RowId::PinLocation if index < 2 => {
+            panel.config.pin_position = if index == 0 {
+                PinPosition::Original
+            } else {
+                PinPosition::Center
+            }
+        }
+        RowId::UiScale if index < UiScale::ALL.len() => {
+            panel.config.ui_scale = UiScale::ALL[index];
+            panel.hover = None;
+            panel.nav_hover = None;
+        }
         RowId::QuickFormat => match SaveFormat::ALL.get(index) {
             Some(f) => panel.config.quick_save.format = *f,
             None => return,
@@ -372,6 +392,16 @@ mod tests {
             apply_option(&mut p, RowId::QuickOnExist, i);
             assert_eq!(p.config.quick_save.on_exist, *e);
             assert_eq!(select_index(&p, RowId::QuickOnExist), i);
+        }
+        for (i, m) in UiScale::ALL.iter().enumerate() {
+            apply_option(&mut p, RowId::UiScale, i);
+            assert_eq!(p.config.ui_scale, *m);
+            assert_eq!(select_index(&p, RowId::UiScale), i);
+        }
+        for (i, pos) in [PinPosition::Original, PinPosition::Center].into_iter().enumerate() {
+            apply_option(&mut p, RowId::PinLocation, i);
+            assert_eq!(p.config.pin_position, pos);
+            assert_eq!(select_index(&p, RowId::PinLocation), i);
         }
         // 越界下标不改值
         let before = p.config.quick_save.format;

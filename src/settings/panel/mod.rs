@@ -5,6 +5,7 @@
 //! 主题与开机自启即时生效（面板自身重绘 + 任务计划写入）。
 //! 窗口尺寸固定为横向矩形（宽 > 高），切换分类页不改变窗口大小。
 
+mod appearance;
 mod controls;
 mod draw;
 mod drop_page;
@@ -147,7 +148,7 @@ pub fn run(app: &mut App) {
     // 被禁用或路径失效在打开面板时就看得出来。只查一次（一次 COM 往返，几毫秒）。
     let autostart_state = crate::app::autostart::query();
     let mut panel = Panel {
-        palette: theme::palette(theme::resolve(app.config.theme)),
+        palette: crate::theme::configured(&app.config),
         config: app.config.clone(),
         scale: 1.0,
         hover: None,
@@ -310,6 +311,17 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         // PrintScreen（VK_SNAPSHOT）系统只派发松键消息、不派发按下消息，
         // 只监听 WM_KEYDOWN 会导致「点键帽后按 PrtScn 无反应」（#67）
+        WM_SYSKEYUP | WM_KEYUP
+            if matches!(wparam.0, 0x10..=0x12) && panel.capturing == Some(controls::RowId::HotkeyCopyDrop) =>
+        {
+            if let Some(key) = controls::spec(controls::RowId::HotkeyCopyDrop) {
+                key.apply(&mut panel.config, wparam.0 as u32, 0);
+                panel.end_capture();
+                panel.config_dirty = true;
+            }
+            window::repaint_full(hwnd, panel);
+            LRESULT(0)
+        }
         WM_SYSKEYUP | WM_KEYUP if (wparam.0 as u32) == VK_SNAPSHOT.0 as u32 && panel.capturing.is_some() => {
             panel.on_key(VK_SNAPSHOT.0 as u32);
             if panel.capturing.is_none() {

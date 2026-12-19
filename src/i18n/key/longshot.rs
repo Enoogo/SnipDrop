@@ -3,7 +3,7 @@
 //! 状态条上的终态 / 失败提示、初始化与建窗错误。
 //!
 //! 不含：`Session::status`（只给调试与单测读，字段注释已标明）、窗口标题与窗口类名
-//! （`airsnip.longshot` 等技术标识）、拼接日志（`i18n:keep`），理由见 ADR 0047。
+//! （`snipdrop.longshot` 等技术标识）、拼接日志（`i18n:keep`），理由见 ADR 0047。
 
 keys!(
     LongshotKey,

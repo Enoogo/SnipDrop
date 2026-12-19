@@ -99,7 +99,7 @@ fn draw_select_all(pixmap: &mut Pixmap, edit: &TextEdit, pad: f32) {
         return;
     };
     let path = tiny_skia::PathBuilder::from_rect(rect);
-    let accent = crate::overlay::shape::ACCENT;
+    let accent = crate::overlay::shape::ACCENT.get();
     let mut paint = tiny_skia::Paint::default();
     paint.set_color_rgba8(accent[0], accent[1], accent[2], SEL_FILL_ALPHA);
     pixmap.fill_path(

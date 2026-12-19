@@ -46,7 +46,7 @@ issue 把方案分成两级：一级整窗矩形吸附（成本低），二级�
 5. **候选过滤**：跳过不可见、最小化（`IsIconic`）、DWM cloak（`DWMWA_CLOAKED`）、零 / 负尺寸、
    DWM 查询失败（不回退 `GetWindowRect`，宁可这次不吸）、以及桌面壳窗口类 `Progman` / `WorkerW`。
    桌面铺满整屏，不排除的话覆盖层一打开光标不在窗口上就整屏高亮、单击变全屏截图，既吵又抢掉
-   「按在空白处重新框选」。任务栏与 AirSnip 自己的贴图窗口**仍是候选**（贴图窗口是独立窗口类，
+   「按在空白处重新框选」。任务栏与 截图工具 自己的贴图窗口**仍是候选**（贴图窗口是独立窗口类，
    用户想截自己贴在屏幕上的图很自然）。
    > 修订（issue #225）：再跳过 **鼠标穿透层（`WS_EX_TRANSPARENT`）**。用户物理上「指」不到它，
    > 命中它必然是误判。触发场景是 TabTip 的 `ShellHandwritingCanvas`（用过一次手写 / 触摸键盘后
@@ -79,7 +79,7 @@ issue 把方案分成两级：一级整窗矩形吸附（成本低），二级�
 - **只在按住修饰键时吸附**：侵入最小、老用户零惊扰，但功能不可发现；且 `Ctrl` 已被「Ctrl+拖动移动对象」
   占用（ADR 0023），要另选一个键。
 - **`WindowFromPoint` + 临时 `WS_EX_TRANSPARENT`**：见决策 4 的理由。
-- **排除整个 AirSnip 进程的窗口**（按 PID）：逻辑最简单，但贴图窗口永远吸附不到。
+- **排除整个 截图工具 进程的窗口**（按 PID）：逻辑最简单，但贴图窗口永远吸附不到。
 - **再加一个覆盖层内的开关键或硬编码键**：吸附唯一需要「临时关掉」的场景是「这个窗口吸得不准」，
   而那种情况下直接按住拖就是自由框选，退路已存在；快捷键页会多一行、面板行高已经很紧。
 - **控件级（UIA）同批交付**：`IUIAutomation::ElementFromPoint` 覆盖面最好（Win32 / WPF / UWP / Chromium），
@@ -102,7 +102,7 @@ issue 把方案分成两级：一级整窗矩形吸附（成本低），二级�
   （同样「视觉上不存在」但不带穿透位）。需要时再按 `GetLayeredWindowAttributes` 的 alpha 补，本批不做。
   > 补做（issue #286 Phase 4）：`snap/hit` 增加 `is_fully_transparent_layered`——仅当
   > `WS_EX_LAYERED` + `GetLayeredWindowAttributes` 返回 `LWA_ALPHA` 置位且 `alpha == 0` 时排除。
-  > `UpdateLayeredWindow` 提交像素的分层窗口（AirSnip 贴图）不走这组属性，仍可吸附；
+  > `UpdateLayeredWindow` 提交像素的分层窗口（截图工具 贴图）不走这组属性，仍可吸附；
   > `alpha` 非 0 的半透明浮层与只设 `LWA_COLORKEY` 的窗口也保留。真机单测
   > `invisible_layered_window_is_skipped_on_screen` 造了一个 alpha = 0 的顶层窗口验证不命中。
   > 仍不做「`WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE` 一律排除」——会误伤工具浮窗（issue #286 提的

@@ -88,7 +88,7 @@ pub(super) fn action(pixmap: &mut Pixmap, r: SelRect, action: Action, state: &St
 /// 分段按钮：选中时强调底色 + 强调色文字，否则普通文字色。
 fn seg_button(pixmap: &mut Pixmap, r: SelRect, on: bool, label: &str, p: &Palette, ui: Ui) {
     if on {
-        rounded_rect(pixmap, r, ui.f(5.0), p.accent_soft, None);
+        rounded_rect(pixmap, r, ui.f(15.0), p.accent_soft, None);
     }
     let spec = FontSpec::new(ui.f(LABEL_SIZE_BASE));
     centered_text(pixmap, r, label, &spec, if on { p.accent } else { p.text });
@@ -133,7 +133,7 @@ fn slider(
         w: r.w,
         h: h as i32,
     };
-    rounded_rect(pixmap, bar, h / 2.0, p.border, None);
+    rounded_rect(pixmap, bar, h / 2.0, p.accent_soft, None);
     let ratio = ((value - range.0) / (range.1 - range.0)).clamp(0.0, 1.0);
     let kx = r.x as f32 + ratio * (r.w - 1) as f32;
     let filled = SelRect {
@@ -152,7 +152,7 @@ fn slider(
         w: (radius * 2.0).round() as i32,
         h: (radius * 2.0).round() as i32,
     };
-    rounded_rect(pixmap, knob, radius, p.text, Some(p.accent));
+    rounded_rect(pixmap, knob, radius, p.accent, None);
 }
 
 /// 右对齐文本（标签贴着轨道左侧）。

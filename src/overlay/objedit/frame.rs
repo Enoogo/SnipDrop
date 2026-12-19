@@ -20,7 +20,7 @@ use super::{
 const HANDLE_BASE: f32 = 7.0;
 /// 圆角控制柄半径基准值（略小于方柄半边长，避免看起来像个缩放手柄）。
 const ROUND_HANDLE_BASE: f32 = 3.5;
-const ACCENT: [u8; 4] = [26, 115, 232, 255];
+use crate::overlay::shape::ACCENT;
 
 /// 画选中对象的编辑手柄。
 /// 箭头（EDT-2/EDT-3）：不画包围框，只在头尾给两个方形端点手柄（拖动拉长 / 改向），
@@ -71,7 +71,7 @@ pub(in crate::overlay) fn draw_frame(pixmap: &mut Pixmap, obj: &Object, ui: Ui) 
     ] {
         dashed_line(pixmap, Point::new(a.0, a.1), Point::new(b.0, b.1), ui);
     }
-    // 八个控制柄（白底 + 主题蓝描边，与选区手柄区分）
+    // 八个控制柄（白底 + 主题色描边，与选区手柄区分）
     for h in [
         ObjHandle::NW,
         ObjHandle::N,
@@ -133,7 +133,7 @@ fn draw_water_frame(pixmap: &mut Pixmap, wf: &WaterFrame, ui: Ui) {
 /// 旋转手柄图形（EDT-23）：**只画顶部 100° 的圆弧**（从 220° 到 320°，屏幕坐标 y 向下，
 /// 270° 为正上方）+ 弧两端各一个向外指的箭头 = 「可旋转」。
 /// 画整圈圆环看着像另一个圆角控制柄，用户要求只留顶上一段。
-/// 白色打底 + 主题蓝：深色与浅色截图上都看得清，与方柄的「白底蓝框」同一套观感。
+/// 白色打底 + 主题色：深色与浅色截图上都看得清，与方柄的「白底蓝框」同一套观感。
 /// `angle` 是**框的角度**：图形先在本地坐标（顶部圆弧朝框外）里画，再整体绕手柄中心旋转，
 /// 否则框转到 45° 时手柄仍然固定朝上（用户反馈「框旋转时旋转柄的角度一直没变」）。
 fn rotate_glyph(pixmap: &mut Pixmap, c: Point, angle: f32, ui: Ui) {
@@ -190,8 +190,14 @@ fn rotate_glyph(pixmap: &mut Pixmap, c: Point, angle: f32, ui: Ui) {
         line_join: LineJoin::Round,
         ..Default::default()
     };
-    pixmap.stroke_path(&arc, &paint(ACCENT), &core, Transform::identity(), None);
-    pixmap.fill_path(&heads, &paint(ACCENT), FillRule::Winding, Transform::identity(), None);
+    pixmap.stroke_path(&arc, &paint(ACCENT.get()), &core, Transform::identity(), None);
+    pixmap.fill_path(
+        &heads,
+        &paint(ACCENT.get()),
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
 }
 
 /// 白底蓝框的圆形手柄（圆角控制柄）。
@@ -212,7 +218,7 @@ fn circle_handle(pixmap: &mut Pixmap, p: Point, ui: Ui) {
         width: ui.f(1.0),
         ..Default::default()
     };
-    pixmap.stroke_path(&path, &paint(ACCENT), &stroke, Transform::identity(), None);
+    pixmap.stroke_path(&path, &paint(ACCENT.get()), &stroke, Transform::identity(), None);
 }
 
 /// 白底蓝框的方形手柄（边长 `size`）。
@@ -237,7 +243,7 @@ fn square_handle(pixmap: &mut Pixmap, p: Point, size: f32, ui: Ui) {
         width: ui.f(1.0),
         ..Default::default()
     };
-    pixmap.stroke_path(&path, &paint(ACCENT), &stroke, Transform::identity(), None);
+    pixmap.stroke_path(&path, &paint(ACCENT.get()), &stroke, Transform::identity(), None);
 }
 
 fn paint(color: [u8; 4]) -> tiny_skia::Paint<'static> {
@@ -280,6 +286,11 @@ mod tests {
         Some([p.red(), p.green(), p.blue(), p.alpha()])
     }
 
+    fn is_accent(r: u8, g: u8, b: u8) -> bool {
+        let [a, c, d, _] = super::ACCENT.get();
+        r.abs_diff(a) < 52 && g.abs_diff(c) < 52 && b.abs_diff(d) < 52
+    }
+
     /// 旋转手柄**真的画出来了**，而且不是和圆角控制柄一样的实心圆点：
     /// 只有顶部一段圆弧 + 两端箭头（下方留白），中心是空的。
     #[test]
@@ -299,7 +310,7 @@ mod tests {
             for dy in -r..=r {
                 for dx in -r..=r {
                     if let Some([cr, cg, cb, _]) = ink(&pm, hx + dx, hy + dy) {
-                        if cb > 180 && cr < 120 {
+                        if is_accent(cr, cg, cb) {
                             accent += 1;
                         }
                         if cr > 200 && cg > 200 && cb > 200 {
@@ -308,9 +319,9 @@ mod tests {
                     }
                 }
             }
-            assert!(accent > 8, "旋转手柄应有主题蓝笔画（angle={angle}）：{accent}");
+            assert!(accent > 8, "旋转手柄应有主题色笔画（angle={angle}）：{accent}");
             assert!(white > 8, "旋转手柄应有白色描边（angle={angle}）：{white}");
-            // 只画顶部：手柄中心与**本地下方**都不应有主题蓝（否则又画成了整圈 / 实心圆点）。
+            // 只画顶部：手柄中心与**本地下方**都不应有主题色（否则又画成了整圈 / 实心圆点）。
             // 检查点要跟着框角转：图形本身已经按角旋转了。
             let rot = |dx: f32, dy: f32| {
                 let p = crate::editor::water::rotate_about(Point::new(dx, dy), Point::new(0.0, 0.0), angle);
@@ -320,7 +331,7 @@ mod tests {
             for (dx, dy) in [(0.0, 0.0), (0.0, rf), (-rf, rf), (rf, rf)] {
                 let (rx, ry) = rot(dx, dy);
                 let c = ink(&pm, hx + rx, hy + ry).unwrap_or([0, 0, 0, 255]);
-                assert!(c[2] < 150 || c[0] > 120, "手柄下半部不应有圆弧：{c:?}")
+                assert!(!is_accent(c[0], c[1], c[2]), "手柄下半部不应有圆弧：{c:?}")
             }
         }
     }
@@ -330,7 +341,7 @@ mod tests {
     #[test]
     fn rotate_grip_glyph_follows_frame_angle() {
         let ui = Ui::from_dpi(96);
-        // 主题蓝笔画的重心（相对手柄圆心）
+        // 主题色笔画的重心（相对手柄圆心）
         let centroid = |angle: f32| {
             let mut pm = Pixmap::new(320, 240).unwrap();
             pm.fill(tiny_skia::Color::from_rgba8(0, 0, 0, 255));
@@ -343,9 +354,8 @@ mod tests {
             let (mut n, mut sx, mut sy) = (0.0f32, 0.0f32, 0.0f32);
             for dy in -r..=r {
                 for dx in -r..=r {
-                    if let Some([cr, _, cb, _]) = ink(&pm, hx + dx, hy + dy)
-                        && cb > 180
-                        && cr < 120
+                    if let Some([cr, cg, cb, _]) = ink(&pm, hx + dx, hy + dy)
+                        && is_accent(cr, cg, cb)
                     {
                         n += 1.0;
                         sx += dx as f32;
@@ -353,7 +363,7 @@ mod tests {
                     }
                 }
             }
-            assert!(n > 8.0, "应有主题蓝笔画：{n}");
+            assert!(n > 8.0, "应有主题色笔画：{n}");
             (sx / n, sy / n)
         };
         let (ux, uy) = centroid(0.0);
@@ -364,7 +374,7 @@ mod tests {
 
     /// 人眼核对用（`#[ignore]`）：把选中框 + 八向手柄 + 旋转手柄画到 PNG，
     /// 跑 `cargo test -- --ignored watermark_frame_visual_dump` 后看临时目录里的图。
-    /// 单测只能断言「有蓝色像素」，看不出「看着像不像旋转」。
+    /// 单测只能断言「有主题色像素」，看不出「看着像不像旋转」。
     #[test]
     #[ignore]
     fn watermark_frame_visual_dump() {
@@ -381,7 +391,7 @@ mod tests {
                 moved.kind.translate(dx, dy);
                 draw_frame(&mut pm, &moved, ui);
             }
-            let out = std::env::temp_dir().join(format!("airsnip-watermark-frame-{name}.png"));
+            let out = std::env::temp_dir().join(format!("snipdrop-watermark-frame-{name}.png"));
             std::fs::write(&out, pm.encode_png().unwrap()).unwrap();
             eprintln!("已输出 {out:?}");
         }
@@ -399,7 +409,7 @@ mod tests {
         let (hx, hy) = rotate_handle_point(&wf, ui);
         let (hx, hy) = (hx.round() as i32, hy.round() as i32);
         let r = ui.f(super::super::water::ROTATE_GRIP_RADIUS) as i32;
-        // 主题蓝：蓝通道明显高于红，且不是背景黑
+        // 主题色：蓝通道明显高于红，且不是背景黑
         let accent = (-r..=r)
             .flat_map(|dy| (-r..=r).map(move |dx| (dx, dy)))
             .filter_map(|(dx, dy)| ink(&pm, hx + dx, hy + dy))

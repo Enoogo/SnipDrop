@@ -22,7 +22,6 @@ pub(super) fn toggle_on(panel: &Panel, id: RowId) -> Option<bool> {
         RowId::Autostart => panel.autostart_state.shows_enabled(),
         RowId::ConfirmCancel => panel.config.confirm_cancel,
         // 贴图位置（M2b）：开 = 屏幕中间，关 = 截图原位置
-        RowId::PinPosCenter => panel.config.pin_position == crate::settings::PinPosition::Center,
         // 双击选区空白（ADR 0036）：开 = 贴图，关 = 复制
         RowId::DoubleClick => panel.config.double_click_action == crate::settings::DoubleClickAction::Pin,
         // 窗口吸附（CAP-6 / ADR 0037）：开 = 悬停预览窗口矩形，关 = 只有自由框选
@@ -35,6 +34,10 @@ pub(super) fn toggle_on(panel: &Panel, id: RowId) -> Option<bool> {
         // 屏幕吸色（issue #281）：关掉后不画取色浮层，但快捷键与输出行为照旧
         RowId::ColorPicker => panel.config.color_picker,
         // 快速保存的两个开关（OUT-2 / ADR 0041）
+        RowId::DropWheel => panel.config.drop.wheel_zoom,
+        RowId::DropMenu => panel.config.drop.click_menu,
+        RowId::DropArrange => panel.config.drop.menu_arrange,
+        RowId::DropMenuEdit => panel.config.drop.menu_edit,
         RowId::DropEnabled => panel.config.drop.enabled,
         RowId::DropEnlarge => panel.config.drop.enlarge,
         RowId::DropAnimate => panel.config.drop.animate_close,
@@ -92,7 +95,15 @@ pub(super) fn draw_toggle(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         pixmap,
         knob,
         kd as f32 / 2.,
-        if on { p.on_accent } else { p.border },
+        if on {
+            if panel.config.accent == 0 {
+                [0, 75, 53, 255]
+            } else {
+                p.on_accent
+            }
+        } else {
+            p.border
+        },
         None,
     );
 }
@@ -106,7 +117,7 @@ pub(super) fn draw_radio(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         RowId::ThemeLight => panel.config.theme == ThemeSetting::Light,
         RowId::ThemeDark => panel.config.theme == ThemeSetting::Dark,
         // 界面缩放（CAP-5）：选项与行 ID 的映射集中在 `controls`
-        id => super::controls::ui_scale_of(id).is_some_and(|m| panel.config.ui_scale == m),
+        _ => false,
     };
     let c = &row.control;
     let d = (20.0 * s) as i32;

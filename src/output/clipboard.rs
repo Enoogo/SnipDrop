@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn text_units_end_with_nul() {
         let _guard = crate::output::clipboard::test_lock();
-        let text = "AirSnip 轻截 v0.13 · 快速保存";
+        let text = "SnipDrop v0.13 · 快速保存";
         let units = text_units(text);
         assert_eq!(units.last(), Some(&0), "必须以 NUL 结尾：{units:?}");
         assert_eq!(
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn text_clipboard_write_then_read() {
         let _guard = crate::output::clipboard::test_lock();
-        let text = "AirSnip 轻截 · 快速保存 roundtrip";
+        let text = "SnipDrop · 快速保存 roundtrip";
         match copy_text_to_clipboard(text) {
             Ok(()) => match read_text_from_clipboard() {
                 Some(got) if got == text => println!("text clipboard roundtrip ok"),

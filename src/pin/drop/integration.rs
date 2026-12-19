@@ -154,5 +154,38 @@ fn drop_overlap_reflow_and_cleanup() {
             std::fs::remove_file(path).unwrap();
         }
     }
+    cfg.keep_files = true;
+    cfg.animate_close = true;
+    cfg.corner = crate::settings::Corner::TopLeft;
+    let (a, source) = add(9, cfg);
+    let (b, last) = add(10, cfg);
+    let initial = rect(a);
+    let point = LPARAM(((initial.left + 60) & 65535) as isize | (((initial.top + 55) as isize) << 16));
+    actions::wheel(a, 120, point);
+    let larger = rect(a);
+    assert!(larger.right - larger.left > initial.right - initial.left);
+    actions::wheel(a, -120, point);
+    moved(a, 100, 200);
+    actions::arrange();
+    assert_eq!(rect(a), initial);
+    assert!(rect(b).left > rect(a).left);
+    let (_, _, w, h, mut pm) = edit::read(a).unwrap();
+    assert_eq!((w, h), (200, 100));
+    assert!(edit::visibility(a, false));
+    pm.fill(tiny_skia::Color::WHITE);
+    edit::apply(a, pm);
+    let edited = visible_for_test()[0].1.clone();
+    assert_ne!(edited, source);
+    assert!(source.exists() && edited.exists());
+    assert_eq!(rect(a), initial);
+    clear();
+    assert!(close::closing(a) && close::closing(b));
+    std::thread::sleep(std::time::Duration::from_millis(220));
+    close::tick(a);
+    close::tick(b);
+    assert!(visible_for_test().is_empty());
+    for path in [source, last, edited] {
+        std::fs::remove_file(path).unwrap();
+    }
     std::fs::remove_dir(dir).unwrap();
 }

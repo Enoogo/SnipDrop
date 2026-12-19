@@ -49,9 +49,9 @@ pub(super) fn section_rows(
             // 但面板少一行就少 46px——之前“原位置 / 屏幕中间”占两行单选。
             // 这两行的**显示文案随开关状态变**（`draw::toggle_label`），这里写默认（关）态的文字作兼底。
             push(
-                RowId::PinPosCenter,
-                RowKind::Toggle,
-                K::GeneralPinOriginal.text(),
+                RowId::PinLocation,
+                RowKind::Select,
+                K::PinLocation.text(),
                 &mut y,
                 items,
             );
@@ -119,9 +119,7 @@ pub(super) fn section_rows(
             );
             push(RowId::ThemeLight, RowKind::Radio, K::ThemeLight.text(), &mut y, items);
             push(RowId::ThemeDark, RowKind::Radio, K::ThemeDark.text(), &mut y, items);
-            for m in crate::settings::UiScale::ALL {
-                push(super::ui_scale_row(m), RowKind::Radio, m.title(), &mut y, items);
-            }
+            push(RowId::UiScale, RowKind::Select, K::ScaleLabel.text(), &mut y, items);
         }
         Section::Drop => {
             let pad = (PAD as f32 * s) as i32;
@@ -147,17 +145,21 @@ pub(super) fn section_rows(
                 (RowId::DropOrder, RowKind::Select, K::DropOrder),
                 (RowId::DropDwellRadius, RowKind::TextInput, K::DropDwellRadius),
                 (RowId::DropDwellTime, RowKind::TextInput, K::DropDwellTime),
+                (RowId::DropMenu, RowKind::Toggle, K::DropMenu),
+                (RowId::DropWheel, RowKind::Toggle, K::DropWheel),
+                (RowId::DropArrange, RowKind::Toggle, K::DropArrange),
+                (RowId::DropMenuEdit, RowKind::Toggle, K::DropMenuEdit),
             ]
             .into_iter()
             .enumerate()
             {
-                let h = (54. * s) as i32;
+                let h = (45. * s) as i32;
                 let left = x + if i > 0 && i % 2 == 0 { cell + gap } else { 0 };
                 let top = y0 + i.div_ceil(2) as i32 * h;
                 let mut row = super::mk_row_tall(id, kind, label.text(), top, s, h);
                 let w = if i == 0 { width } else { cell };
                 row.rect = SelRect { x: left, y: top, w, h };
-                row.label_pad = 0;
+                row.label_pad = if i >= 19 { (28. * s) as i32 } else { 0 };
                 let inset = (8. * s) as i32;
                 row.hover = SelRect {
                     x: left - inset,
@@ -221,7 +223,11 @@ fn hotkey_rows(y0: i32, s: f32, group: KeyGroup, bar: &mut Option<SelRect>, item
         h: tab_h,
     });
     let rows: Vec<&KeyRowSpec> = rows_of(group).collect();
-    let cols = if rows.len() == 1 { 1 } else { 2usize };
+    let cols = if group == KeyGroup::Drop || rows.len() == 1 {
+        1
+    } else {
+        2usize
+    };
     let cell_w = (w - pad + cellpad - cell_x0 - gap * (cols as i32 - 1)) / cols as i32;
     for (i, spec) in rows.iter().enumerate() {
         let col = (i % cols) as i32;

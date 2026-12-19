@@ -13,7 +13,7 @@ pub(crate) mod drop;
 mod edit;
 mod menu;
 mod place;
-mod scale;
+pub(crate) mod scale;
 mod window;
 mod wndproc;
 mod zoom;
@@ -120,6 +120,12 @@ pub(super) fn request_edit(hwnd: HWND) {
 
 /// 读取贴图内容像素与内容屏幕矩形（编辑前，ADR 0028）：(x, y, w, h, 内容像素)。
 pub fn read_for_edit(hwnd: HWND) -> Option<(i32, i32, u32, u32, Pixmap)> {
+    if drop::edit::contains(hwnd) {
+        return drop::edit::read(hwnd);
+    }
+    if !pins().contains(&(hwnd.0 as usize)) {
+        return None;
+    }
     unsafe {
         let win = dib::pin_from(hwnd)?;
         // 若正处于滚轮缩放的最近邻预览帧，先精修，避免把低质量预览像素带进编辑（审查 P3）
@@ -133,6 +139,9 @@ pub fn read_for_edit(hwnd: HWND) -> Option<(i32, i32, u32, u32, Pixmap)> {
 
 /// 隐藏 / 恢复显示贴图（编辑期间隐藏，ADR 0028）。
 pub fn hide(hwnd: HWND) {
+    if drop::edit::visibility(hwnd, false) {
+        return;
+    }
     unsafe {
         if let Some(win) = dib::pin_from(hwnd) {
             win.set_visible(false);
@@ -142,6 +151,9 @@ pub fn hide(hwnd: HWND) {
 
 /// 恢复显示贴图（取消 / 复制 / 保存后，ADR 0028）。
 pub fn show(hwnd: HWND) {
+    if drop::edit::visibility(hwnd, true) || !pins().contains(&(hwnd.0 as usize)) {
+        return;
+    }
     unsafe {
         if let Some(win) = dib::pin_from(hwnd) {
             win.set_visible(true);
@@ -151,6 +163,13 @@ pub fn show(hwnd: HWND) {
 
 /// 编辑完成：用新内容替换贴图并恢复显示（ADR 0028）。
 pub fn apply_edit(hwnd: HWND, pixmap: Pixmap) {
+    if drop::edit::contains(hwnd) {
+        drop::edit::apply(hwnd, pixmap);
+        return;
+    }
+    if !pins().contains(&(hwnd.0 as usize)) {
+        return;
+    }
     unsafe {
         if let Some(win) = dib::pin_from(hwnd) {
             let _ = win.replace_content(pixmap);

@@ -5,11 +5,11 @@
 
 use tiny_skia::Pixmap;
 
-use crate::editor::{BadgeMark, Point};
+use crate::editor::BadgeMark;
 use crate::overlay::geometry::SelRect;
 use crate::overlay::shape::rounded_rect;
 use crate::overlay::ui::Ui;
-use crate::render;
+use crate::render::icon;
 use crate::theme::Palette;
 
 use super::menu::Menu;
@@ -70,19 +70,22 @@ impl BadgeMenu {
 /// 绘制下拉：底板 + 三项徽标缩略图；当前项填强调底色，悬停项填悬停底色。
 pub(in crate::overlay) fn render(pixmap: &mut Pixmap, menu: &BadgeMenu, current: BadgeMark, p: &Palette) {
     let ui = menu.ui();
-    rounded_rect(pixmap, menu.menu.rect, ui.f(7.0), p.bg, Some(p.border));
+    rounded_rect(pixmap, menu.menu.rect, ui.f(16.), p.container, Some(p.divider));
     for (i, mark) in BadgeMark::ALL.iter().enumerate() {
         let r = menu.row_rect(i);
         let active = *mark == current;
         if active || menu.hovered(i) {
             let fill = if active { p.accent_soft } else { p.row_hover };
-            rounded_rect(pixmap, r, ui.f(5.0), fill, None);
+            rounded_rect(pixmap, r, ui.f(12.), fill, None);
         }
-        // 缩略图：半径取行高的一部分，内容色按底色对比度取（与画面上的徽标同一套规则）
-        let radius = r.h as f32 * 0.36;
-        let center = Point::new(r.x as f32 + r.w as f32 * 0.5, r.y as f32 + r.h as f32 * 0.5);
-        let body = if active { p.accent } else { p.icon };
-        render::badge_preview(pixmap, center, radius, mark.sample(), body, render::contrast_ink(body));
+        icon::draw(
+            pixmap,
+            super::badge_icon(*mark),
+            (r.x + r.w / 2) as f32,
+            (r.y + r.h / 2) as f32,
+            ui.f(26.),
+            if active { p.accent } else { p.icon },
+        );
     }
 }
 

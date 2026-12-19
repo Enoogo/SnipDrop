@@ -18,11 +18,11 @@ const GAP_BASE: f32 = 6.0;
 /// 气泡水平内边距。
 const PAD_X_BASE: f32 = 10.0;
 /// 气泡垂直内边距。
-const PAD_Y_BASE: f32 = 5.0;
+const PAD_Y_BASE: f32 = 7.0;
 /// 气泡圆角半径。
 const RADIUS_BASE: f32 = 6.0;
 /// 气泡字号（与工具栏第二行标签同档）。
-const FONT_BASE: f32 = 13.0;
+const FONT_BASE: f32 = 15.0;
 /// 离屏幕边缘的最小留白。
 const MARGIN_BASE: f32 = 4.0;
 
@@ -51,8 +51,8 @@ pub(crate) fn bubble_rect(anchor: SelRect, vertical: SelRect, text: &str, vw: i3
 /// 绘制气泡（屏幕显示层，不进导出烘焙）。
 pub(crate) fn draw(pixmap: &mut Pixmap, bubble: &Bubble, p: &Palette, ui: Ui) {
     // 背景改不透明：半透明底叠在暗图上会让小字发灰
-    let bg = [p.bg[0], p.bg[1], p.bg[2], 255];
-    rounded_rect(pixmap, bubble.rect, ui.f(RADIUS_BASE), bg, Some(p.border));
+    let bg = p.text;
+    rounded_rect(pixmap, bubble.rect, ui.f(RADIUS_BASE), bg, None);
     let spec = FontSpec::new(ui.f(FONT_BASE));
     let (tw, th) = dwrite::measure(&bubble.text, &spec);
     let x = bubble.rect.x as f32 + (bubble.rect.w as f32 - tw) / 2.0;
@@ -62,7 +62,7 @@ pub(crate) fn draw(pixmap: &mut Pixmap, bubble: &Bubble, p: &Palette, ui: Ui) {
         Point::new(x, y),
         &bubble.text,
         &spec,
-        p.text,
+        p.bg,
         Transform::identity(),
     );
 }

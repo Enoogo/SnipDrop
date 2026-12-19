@@ -25,7 +25,7 @@ const HUE_STOPS: [(u8, u8, u8); 7] = [
 /// 绘制整个取色面板。
 pub(in crate::overlay) fn render(pixmap: &mut Pixmap, panel: &ColorPanel, p: &Palette) {
     let ui = panel.ui();
-    rounded_rect(pixmap, panel.rect, ui.f(6.0), p.bg, Some(p.border));
+    rounded_rect(pixmap, panel.rect, ui.f(22.0), p.container, Some(p.divider));
     draw_hue_strip(pixmap, panel);
     draw_sv_square(pixmap, panel);
     draw_hue_marker(pixmap, panel);
@@ -42,7 +42,7 @@ fn draw_hue_strip(pixmap: &mut Pixmap, panel: &ColorPanel) {
         .map(|(i, &(rr, gg, bb))| GradientStop::new(i as f32 / 6.0, Color::from_rgba8(rr, gg, bb, 255)))
         .collect();
     let (x0, y0) = (r.x as f32, r.y as f32);
-    let (x1, y1) = ((r.x + r.w) as f32, (r.y + r.h) as f32);
+    let (x1, _y1) = ((r.x + r.w) as f32, (r.y + r.h) as f32);
     let Some(shader) = LinearGradient::new(
         tiny_skia::Point::from_xy(x0, y0),
         tiny_skia::Point::from_xy(x1, y0),
@@ -54,8 +54,8 @@ fn draw_hue_strip(pixmap: &mut Pixmap, panel: &ColorPanel) {
     };
     let mut paint = tiny_skia::Paint::default();
     paint.shader = shader;
-    if let Some(rect) = Rect::from_ltrb(x0, y0, x1, y1) {
-        pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+    if let Some(path) = crate::overlay::shape::rounded_path(r, r.h as f32 / 2.) {
+        pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
     }
 }
 
@@ -154,10 +154,10 @@ fn draw_quick(pixmap: &mut Pixmap, panel: &ColorPanel, p: &Palette) {
     let current = panel.color();
     for (i, &c) in QUICK.iter().enumerate() {
         let r = panel.quick_rect(i);
-        rounded_rect(pixmap, r, panel.ui().f(4.0), c, Some(p.swatch_border));
         let same = c[..3] == current[..3];
-        if panel.hover() == Some(i) || same {
-            crate::overlay::shape::rounded_rect_outline(pixmap, r, panel.ui().f(4.0), p.accent);
+        if panel.hover() == Some(i) {
+            rounded_rect(pixmap, r, r.w as f32 / 2., p.accent_soft, None);
         }
+        super::super::swatch(pixmap, r, c, None, same, p);
     }
 }

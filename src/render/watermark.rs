@@ -667,7 +667,7 @@ mod tests {
         pm.fill(tiny_skia::Color::from_rgba8(40, 44, 52, 255));
 
         // 现造一张 2:1 的图片水印源（左半红、右半蓝）
-        let img_path = std::env::temp_dir().join("airsnip-watermark-src.png");
+        let img_path = std::env::temp_dir().join("snipdrop-watermark-src.png");
         let mut src = Pixmap::new(200, 100).unwrap();
         for y in 0..100 {
             for x in 0..200 {
@@ -759,7 +759,7 @@ mod tests {
             draw(&mut pm, &obj, Transform::identity());
         }
 
-        let out = std::env::temp_dir().join("airsnip-watermark.png");
+        let out = std::env::temp_dir().join("snipdrop-watermark.png");
         std::fs::write(&out, pm.encode_png().unwrap()).unwrap();
         eprintln!("已输出 {out:?}（源图 {img_path:?}）");
     }
@@ -960,7 +960,7 @@ mod tests {
             italic: false,
         };
         let image = WaterContent::Image {
-            path: Arc::from("assets/reward-code.png"),
+            path: Arc::from("assets/icons/logo-512.png"),
         };
         assert_rotated_single_not_cropped(&text, 30.0);
         assert_rotated_single_not_cropped(&image, 30.0);
@@ -1010,7 +1010,7 @@ mod tests {
     #[test]
     fn clipped_draw_matches_full_draw_single() {
         let image = Arc::new(WaterContent::Image {
-            path: Arc::from("assets/reward-code.png"),
+            path: Arc::from("assets/icons/logo-512.png"),
         });
         let text = Arc::new(WaterContent::Text {
             text: Arc::from("内测版"),
@@ -1052,7 +1052,7 @@ mod tests {
                 alpha: 1.0,
                 tile: false,
                 content: Arc::new(WaterContent::Image {
-                    path: Arc::from("assets/reward-code.png"),
+                    path: Arc::from("assets/icons/logo-512.png"),
                 }),
                 tune: crate::editor::water::DEFAULT_TUNE,
                 gap: crate::editor::water::TILE_GAP,
@@ -1114,7 +1114,7 @@ mod tests {
         // 现造一张 40×40 的图
         let mut src = Pixmap::new(40, 40).unwrap();
         src.fill(tiny_skia::Color::from_rgba8(220, 40, 40, 255));
-        let path = std::env::temp_dir().join("airsnip-wm-image-tile.png");
+        let path = std::env::temp_dir().join("snipdrop-wm-image-tile.png");
         std::fs::write(&path, src.encode_png().unwrap()).unwrap();
 
         let obj = Object {

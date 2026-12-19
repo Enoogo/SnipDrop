@@ -46,9 +46,9 @@
 ## 第二层根因：换 DDA 能抓到帧，但帧无法对齐（2026-11-24 实测）
 
 DXGI 桌面复制（DDA）抓的是 DWM 合成后的最终图像，**确实能拿到终端内容**。
-在一台开着亚克力的终端上跑（`AIRSNIP_LONGSHOT_CAPTURE=dda`，实现见末节重建方法）：
+在一台开着亚克力的终端上跑（`SNIPDROP_LONGSHOT_CAPTURE=dda`，实现见末节重建方法）：
 
-- `AIRSNIP_DEBUG` 日志里每拍 `capture#N hash=` **都不相同** → 抓到新帧了；
+- `SNIPDROP_DEBUG` 日志里每拍 `capture#N hash=` **都不相同** → 抓到新帧了；
 - 但每拍都是 `push: offset=0 … confident=false` + `failed: locate mismatch`；
 - 异常帧落盘的 PNG 拿去跑 `examples/longshot-shift.rs`（签名口径与 `stitch.rs` 一致），结果：
 
@@ -73,11 +73,11 @@ s=0（同位置）匹配率 0.477
 签名口径与 `src/longshot/stitch.rs` 一致，所以它算出的数字能直接对照日志。
 
 ```powershell
-cargo run --example longshot-shift -- "$env:TEMP\airsnip\airsnip-longshot-failed-1-prev.png" `
-    "$env:TEMP\airsnip\airsnip-longshot-failed-1-new.png"
+cargo run --example longshot-shift -- "$env:TEMP\snipdrop\snipdrop-longshot-failed-1-prev.png" `
+    "$env:TEMP\snipdrop\snipdrop-longshot-failed-1-new.png"
 ```
 
-用途：将来有人报「拼接不动」，先看 `%TEMP%\airsnip\` 里有没有 `failed-*-prev/new.png`
+用途：将来有人报「拼接不动」，先看 `%TEMP%\snipdrop\` 里有没有 `failed-*-prev/new.png`
 （异常帧落盘是常开的，上限 6 对），跑一遍就能区分「算法没选对位移」与「帧本身对不上」。
 
 ## 已试过的抓屏后端
@@ -90,7 +90,7 @@ cargo run --example longshot-shift -- "$env:TEMP\airsnip\airsnip-longshot-failed
 | DXGI 桌面复制（DDA） | ✓ | △ 帧会变，但帧对无法对齐 |
 
 **已排除**：不是我们自己的置顶窗口（边框 / 状态条 / 预览）遮挡导致。用隔离探针
-（不起 AirSnip、直接抓前台窗口两帧比对）测过，差异像素为 0，结论一致。
+（不起 截图工具、直接抓前台窗口两帧比对）测过，差异像素为 0，结论一致。
 
 ## 若要继续做
 
@@ -105,7 +105,7 @@ cargo run --example longshot-shift -- "$env:TEMP\airsnip\airsnip-longshot-failed
 - **强制 SDR 屏也走 DDA**：`capture/hdr/output.rs` 的 `hdr_output_intersecting` 加一个
   `require_hdr: bool` 参数（`false` 时不跳过 SDR 输出），`capture/hdr/session.rs` 加
   `HdrRegionSession::open_any` 调用它，`capture/region.rs` 的 `RegionCapture::new` 里按
-  环境变量 `AIRSNIP_LONGSHOT_CAPTURE=dda` 选 `open_any` / `open`。
+  环境变量 `SNIPDROP_LONGSHOT_CAPTURE=dda` 选 `open_any` / `open`。
   （本次实验就是这么做的，验证完已回退，git 历史里可查。）
 - `capture/mod.rs`：`capture_region_bitblt_opts(x, y, w, h, capture_layered)`、
   `capture_region_printwindow(x, y, w, h)`（`PrintWindow` 在 `windows` crate 里挂在

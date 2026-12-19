@@ -69,7 +69,7 @@ pub fn aspect(path: &str) -> Option<f32> {
     (h > 0).then(|| pm.width() as f32 / h as f32)
 }
 
-fn decode(path: &str) -> Option<Pixmap> {
+pub(crate) fn decode(path: &str) -> Option<Pixmap> {
     let bytes = std::fs::read(path).ok()?;
     let ext = Path::new(path)
         .extension()

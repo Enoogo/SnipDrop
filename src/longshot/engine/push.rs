@@ -72,7 +72,7 @@ impl Canvas {
             chg * 100.0
         ));
         // 每 25 拍的抽样落盘成本高（全屏 PNG 编码几十 ms/张），只在开发者的
-        // `AIRSNIP_DEBUG` 下做；异常帧落盘不受影响。
+        // `SNIPDROP_DEBUG` 下做；异常帧落盘不受影响。
         if super::super::debug::verbose() && self.pushes.is_multiple_of(25) {
             super::super::debug::dump_pair("seq", &self.prev, frame, self.w, h);
         }

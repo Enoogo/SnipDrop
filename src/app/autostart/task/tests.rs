@@ -18,9 +18,9 @@ fn ready_with_matching_path_is_ok() {
         classify(
             TASK_STATE_READY,
             true,
-            r"C:\apps\airsnip.exe",
+            r"C:\apps\snipdrop.exe",
             true,
-            r"C:\apps\airsnip.exe"
+            r"C:\apps\snipdrop.exe"
         ),
         AutostartState::Ok
     );
@@ -33,15 +33,15 @@ fn disabled_task_reports_disabled() {
     let s = classify(
         TASK_STATE_READY,
         false,
-        r"C:\apps\airsnip.exe",
+        r"C:\apps\snipdrop.exe",
         true,
-        r"C:\apps\airsnip.exe",
+        r"C:\apps\snipdrop.exe",
     );
     assert_eq!(s, AutostartState::Disabled);
     assert!(!s.shows_enabled());
     // 被禁用时也不该因为「命令读不出来」改口说 Unknown：禁用是更确定的信息
     assert_eq!(
-        classify(TASK_STATE_DISABLED, false, "", false, r"C:\apps\airsnip.exe"),
+        classify(TASK_STATE_DISABLED, false, "", false, r"C:\apps\snipdrop.exe"),
         AutostartState::Disabled
     );
 }
@@ -68,13 +68,13 @@ fn stale_path_is_reported_as_path_mismatch() {
     match classify(
         TASK_STATE_READY,
         true,
-        r"D:\old\airsnip.exe",
+        r"D:\old\snipdrop.exe",
         true,
-        r"D:\new\airsnip.exe",
+        r"D:\new\snipdrop.exe",
     ) {
         AutostartState::PathMismatch { expected, actual } => {
-            assert_eq!(actual, r"D:\old\airsnip.exe");
-            assert_eq!(expected, r"D:\new\airsnip.exe");
+            assert_eq!(actual, r"D:\old\snipdrop.exe");
+            assert_eq!(expected, r"D:\new\snipdrop.exe");
         }
         other => panic!("应判为路径失效：{other:?}"),
     }
@@ -87,9 +87,9 @@ fn path_compare_is_case_insensitive_but_exact() {
         classify(
             TASK_STATE_READY,
             true,
-            r"C:\Apps\AirSnip.EXE",
+            r"C:\Apps\SnipDrop.EXE",
             true,
-            r"C:\apps\airsnip.exe"
+            r"C:\apps\snipdrop.exe"
         ),
         AutostartState::Ok
     );
@@ -98,9 +98,9 @@ fn path_compare_is_case_insensitive_but_exact() {
         classify(
             TASK_STATE_READY,
             true,
-            r"D:\other\airsnip.exe",
+            r"D:\other\snipdrop.exe",
             true,
-            r"C:\apps\airsnip.exe"
+            r"C:\apps\snipdrop.exe"
         ),
         AutostartState::PathMismatch { .. }
     ));
@@ -113,9 +113,9 @@ fn missing_logon_trigger_is_reported() {
         classify(
             TASK_STATE_READY,
             true,
-            r"C:\apps\airsnip.exe",
+            r"C:\apps\snipdrop.exe",
             false,
-            r"C:\apps\airsnip.exe"
+            r"C:\apps\snipdrop.exe"
         ),
         AutostartState::NoLogonTrigger
     );
@@ -125,7 +125,7 @@ fn missing_logon_trigger_is_reported() {
 #[test]
 fn empty_command_is_unknown() {
     assert!(matches!(
-        classify(TASK_STATE_READY, true, "", true, r"C:\apps\airsnip.exe"),
+        classify(TASK_STATE_READY, true, "", true, r"C:\apps\snipdrop.exe"),
         AutostartState::Unknown(_)
     ));
 }
@@ -135,7 +135,7 @@ fn empty_command_is_unknown() {
 fn running_states_are_not_disabled() {
     for state in [TASK_STATE_QUEUED, TASK_STATE_RUNNING, TASK_STATE_READY] {
         assert_eq!(
-            classify(state, true, r"C:\apps\airsnip.exe", true, r"C:\apps\airsnip.exe"),
+            classify(state, true, r"C:\apps\snipdrop.exe", true, r"C:\apps\snipdrop.exe"),
             AutostartState::Ok,
             "{state:?} 不应判成禁用"
         );
@@ -152,9 +152,9 @@ fn unknown_state_is_not_reported_as_ok() {
     let s = classify(
         TASK_STATE_UNKNOWN,
         true,
-        r"C:\apps\airsnip.exe",
+        r"C:\apps\snipdrop.exe",
         true,
-        r"C:\apps\airsnip.exe",
+        r"C:\apps\snipdrop.exe",
     );
     assert!(matches!(s, AutostartState::Unknown(_)), "UNKNOWN 不应判 Ok：{s:?}");
     assert!(!s.shows_enabled(), "拿不到状态时开关不能显示为开");
@@ -163,9 +163,9 @@ fn unknown_state_is_not_reported_as_ok() {
         classify(
             TASK_STATE_UNKNOWN,
             false,
-            r"C:\apps\airsnip.exe",
+            r"C:\apps\snipdrop.exe",
             true,
-            r"C:\apps\airsnip.exe"
+            r"C:\apps\snipdrop.exe"
         ),
         AutostartState::Disabled
     );
@@ -174,9 +174,9 @@ fn unknown_state_is_not_reported_as_ok() {
 /// `schtasks /TR "\"C:\x.exe\""` 存进去带一层引号，比对前要剥掉。
 #[test]
 fn quotes_are_stripped_from_command() {
-    assert_eq!(unquote(r#""C:\apps\airsnip.exe""#), r"C:\apps\airsnip.exe");
+    assert_eq!(unquote(r#""C:\apps\snipdrop.exe""#), r"C:\apps\snipdrop.exe");
     // 没有引号时原样返回（第三方工具重建过任务时可能不带）
-    assert_eq!(unquote(r"C:\apps\airsnip.exe"), r"C:\apps\airsnip.exe");
+    assert_eq!(unquote(r"C:\apps\snipdrop.exe"), r"C:\apps\snipdrop.exe");
 }
 
 /// 描述文本要能直接贴进反馈：三种异常各自可读。
@@ -243,11 +243,11 @@ fn autostart_query_real_task() {
 #[test]
 #[ignore = "需要真实的任务计划服务"]
 fn missing_task_is_not_set_on_real_service() {
-    let state = query_named("airsnip-该任务不存在-9f3c");
+    let state = query_named("snipdrop-该任务不存在-9f3c");
     assert_eq!(state, AutostartState::NotSet, "任务不存在应判 NotSet：{state:?}");
 }
 
-/// 真机集成测试（需手动触发）：`airsnip` 任务存在时必须能读出真实状态。
+/// 真机集成测试（需手动触发）：`snipdrop` 任务存在时必须能读出真实状态。
 ///
 /// 本机没建任务时它会自动跳过（不算失败）。
 /// `cargo test -- --ignored --nocapture existing_task_reads_real_state`
@@ -256,10 +256,10 @@ fn missing_task_is_not_set_on_real_service() {
 fn existing_task_reads_real_state() {
     let state = query();
     if state == AutostartState::NotSet {
-        println!("本机没建 airsnip 任务，跳过");
+        println!("本机没建 snipdrop 任务，跳过");
         return;
     }
-    println!("airsnip 任务真实状态：{:?} / {}", state, state.describe());
+    println!("snipdrop 任务真实状态：{:?} / {}", state, state.describe());
     assert!(
         matches!(
             state,

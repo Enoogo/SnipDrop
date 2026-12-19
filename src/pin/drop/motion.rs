@@ -72,7 +72,13 @@ pub(super) fn begin(hwnd: HWND, lp: LPARAM) {
     };
     let mut origin = RECT::default();
     unsafe {
-        if !ClientToScreen(hwnd, &mut start).as_bool() || !DragDetect(hwnd, start).as_bool() {
+        if !ClientToScreen(hwnd, &mut start).as_bool() {
+            return;
+        }
+        if !DragDetect(hwnd, start).as_bool() {
+            if !pressed() && GetAsyncKeyState(VK_ESCAPE.0 as i32) >= 0 {
+                super::actions::menu(hwnd);
+            }
             return;
         }
         super::close::hover(hwnd, false);
@@ -202,11 +208,17 @@ pub(super) fn tick(hwnd: HWND) {
     m.ole = true;
     DRAG.set(Some(m));
     release(hwnd);
-    let result = super::drag::send(&path);
+    let copy = super::actions::copy_held();
+    let result = super::drag::send(&path, copy);
     let Some(mut m) = DRAG.get() else { return };
     m.ole = false;
     DRAG.set(Some(m));
     match result {
+        Ok(true) if copy && m.dismiss.is_none() => {
+            m.cancel = true;
+            DRAG.set(Some(m));
+            finish(false);
+        }
         Ok(true) => finish(true),
         Ok(false) if pressed() && !m.cancel && m.dismiss.is_none() => {
             // 鼠标已经越界，OLE 已取消。继续跟随并从新锚点计时。
@@ -233,7 +245,9 @@ fn finish(accepted: bool) {
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE);
         SetWindowLongW(hwnd, GWL_EXSTYLE, style & !(WS_EX_TRANSPARENT.0 as i32));
     }
-    if accepted || m.dismiss.is_some() {
+    if !accepted && m.dismiss.is_some() && CONFIG.get().animate_close {
+        super::close::request(hwnd);
+    } else if accepted || m.dismiss.is_some() {
         super::dismiss(Some(hwnd), accepted || m.dismiss == Some(true));
     } else if m.cancel {
         unsafe {
@@ -266,7 +280,7 @@ mod tests {
             Ole::IDropSource,
             SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS},
         };
-        let source: IDropSource = super::super::drag::Source.into();
+        let source: IDropSource = super::super::drag::Source(false).into();
         let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
         let hwnd = super::super::window::create(instance).unwrap();
         let mut point = POINT::default();

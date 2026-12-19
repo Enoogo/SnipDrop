@@ -91,6 +91,7 @@ impl App {
         // 改语言后要重设一次，否则切了语言、tooltip 还是旧文案。NIM_ADD 对已存在项是原地更新。
         self.ensure_tray();
         // 贴图内边框快捷键（M2b）：立即下发给贴图窗口（含已存在的）
+        crate::pin::drop::preferences(cfg);
         crate::pin::set_border_key(cfg.hotkey.border_key, cfg.hotkey.border_modifiers);
     }
 
@@ -110,7 +111,7 @@ impl App {
 pub(crate) fn capture_options(config: &Config) -> crate::overlay::OverlayOpts {
     // 工具切换键配置 + 默认工具（记住上次使用，M3）
     crate::overlay::OverlayOpts {
-        palette: crate::theme::palette(crate::theme::resolve(config.theme)),
+        palette: crate::theme::configured(config),
         tool_keys: config.tool_keys.clone(),
         longshot_key: config.hotkey.longshot_key,
         // 快速选区键（ADR 0040，默认未设置）：全屏 / 上次区域

@@ -8,7 +8,7 @@
 
 ## 背景
 
-PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\Tasks\airsnip`
+PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\Tasks\snipdrop`
 再解析 XML」。它修对了问题（被禁用 / 路径失效现在看得见），但依赖两个**未文档化**的东西：
 
 1. **任务计划的磁盘布局**——`System32\Tasks\<名字>` 是实现细节，微软随时可以换存储方式；
@@ -25,7 +25,7 @@ PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\
 
 ## 决策
 
-### 1. 查询链：`ITaskService` → `GetFolder("\\")` → `GetTask("airsnip")` → `State`
+### 1. 查询链：`ITaskService` → `GetFolder("\\")` → `GetTask("snipdrop")` → `State`
 
 - COM 初始化沿用 `overlay/uia/worker.rs` 的写法（`CoInitializeEx(MTA)` + `CoCreateInstance`），
   带一个「`RPC_E_CHANGED_MODE` 就不重复反初始化」的守卫（同 `app/filedlg.rs`）。
@@ -57,7 +57,7 @@ PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\
 现在：`State` 只用来区分「被禁用」与「运行态」（`READY` / `RUNNING` / `QUEUED`），
 **配置态一律读 `IRegisteredTask::Enabled()`**。`!Enabled() || State == DISABLED` 才判
 `Disabled`；`State == UNKNOWN` 而 `Enabled` 为真时报 `Unknown`（不报 `Ok`）。
-本机实测两者一致：`slg-ensure` = `State 1 / Enabled 0`、`airsnip` = `State 3 / Enabled -1`。
+本机实测两者一致：`slg-ensure` = `State 1 / Enabled 0`、`snipdrop` = `State 3 / Enabled -1`。
 
 ### 3. 测试：删掉 XML 解析用例，改成状态映射 + 真机集成
 
@@ -68,7 +68,7 @@ PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\
   都判禁用、路径大小写、缺触发器、空命令、运行态不算禁用、**`UNKNOWN` 不判 `Ok`**、
   引号剥离；
 - 3 条 `#[ignore]` 真机用例：真实任务、任务不存在（守 `NotSet` 分流）、
-  `airsnip` 任务存在时能读出具体状态。`cargo test -- --ignored autostart` 手动跑。
+  `snipdrop` 任务存在时能读出具体状态。`cargo test -- --ignored autostart` 手动跑。
 
 `query()` 内部拆出一个 `query_named(name)`，只为了「查一个必定不存在的名字」这条
 真机用例；对外仍是 `query()`。
@@ -92,7 +92,7 @@ PR #245 把「只看 `schtasks` 退出码」改成「读 `%SystemRoot%\System32\
 - 更难 / 已知边界：
   - 多了一个 COM 依赖点，`CoCreateInstance(&TaskScheduler)` 失败（极罕见）时只能报 `Unknown`；
   - **非提权进程读管理员账户的任务可能被拒**（取决于任务的 ACL），被拒时报 `Unknown`
-    而不是假装知道。本机实测过：Medium 完整性级别的普通用户能读到 `\airsnip` 以及
+    而不是假装知道。本机实测过：Medium 完整性级别的普通用户能读到 `\snipdrop` 以及
     `slg-ensure` / `Clash Verge` / `ThemeEvent` 的 `State` 与 `Enabled`，所以「一定读不到」
     不成立，只写成可能；
   - `State` 只用来区分禁用 / 运行态，**启用与否一律读 `Enabled()`**：`TASK_STATE_UNKNOWN`

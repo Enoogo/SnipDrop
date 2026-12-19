@@ -90,7 +90,7 @@ impl ToolbarGroup {
     /// 设置面板每行排几个的上限。实际列数由 `sections::toolbar_columns` 按量宽算：
     /// 中文 5 列，英文自动降到 4 列（issue #151 R6，ADR 0047）。
     /// 写死列数会让英文标签撑破单元格（`Quick save` 75.7px vs 标签区 55px）。
-    pub const MAX_COLUMNS: usize = 5;
+    pub const MAX_COLUMNS: usize = 3;
 }
 
 /// 工具栏里可单独隐藏的元素。

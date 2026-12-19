@@ -4,7 +4,7 @@
 //!
 //! 背景：页签文字被分段控件的容器底盖掉过一次（绘制顺序写反），
 //! 只查几何的测试全绿、界面却是空的。这里用颜色种类数 / 墨水量兜住这类回归。
-//! 设 `AIRSNIP_PANEL_DUMP=1` 会把每页 PNG 落到临时目录，便于人眼核对。
+//! 设 `SNIPDROP_PANEL_DUMP=1` 会把每页 PNG 落到临时目录，便于人眼核对。
 
 use super::draw::render;
 use super::{Panel, Section};
@@ -17,14 +17,14 @@ fn panel_for_test(section: Section, theme: crate::theme::Theme, group: KeyGroup)
     p
 }
 
-/// 真渲染一页；`AIRSNIP_PANEL_DUMP` 时落盘 PNG。
+/// 真渲染一页；`SNIPDROP_PANEL_DUMP` 时落盘 PNG。
 fn paint(panel: &Panel) -> (tiny_skia::Pixmap, Layout) {
     let layout = panel.layout();
     let mut pm = tiny_skia::Pixmap::new(PANEL_W as u32, layout.height as u32).expect("画布");
     render(&mut pm, panel, &layout);
-    if std::env::var_os("AIRSNIP_PANEL_DUMP").is_some() {
+    if std::env::var_os("SNIPDROP_PANEL_DUMP").is_some() {
         let path = std::env::temp_dir().join(format!(
-            "airsnip-panel-{:?}-{:?}.png",
+            "snipdrop-panel-{:?}-{:?}.png",
             panel.section, panel.hotkey_group
         ));
         std::fs::write(&path, pm.encode_png().expect("png")).ok();
@@ -263,6 +263,7 @@ fn drop_controls_render_and_respect_master_switch() {
     use super::controls::RowId;
     for theme in [crate::theme::Theme::Light, crate::theme::Theme::Dark] {
         let mut p = panel_for_test(Section::Drop, theme, KeyGroup::Capture);
+        p.config.drop.enabled = false;
         let (off, layout) = paint(&p);
         let point = |id| {
             layout
@@ -305,6 +306,8 @@ fn drop_controls_render_and_respect_master_switch() {
 fn drop_fields_edit_independently() {
     use super::controls::RowId::*;
     let mut p = panel_for_test(Section::Drop, crate::theme::Theme::Light, KeyGroup::Drop);
+    p.config.drop.enabled = false;
+    p.config.drop.enlarge = false;
     let row = |id| {
         p.layout()
             .items
@@ -391,8 +394,12 @@ fn localized_panel_previews() {
                 p.config.drop.rounded = true;
                 p.config.quick_save.dir = Some(r"D:\SnipDrop\Temp".into());
                 if section == Section::Appearance {
-                    p.palette = &crate::theme::DARK;
+                    p.config.accent = 0;
+                    p.palette = crate::theme::colors(crate::theme::Theme::Dark, 0);
                     p.config.theme = crate::settings::ThemeSetting::Dark;
+                }
+                if section == Section::General {
+                    p.open_select = Some(super::controls::RowId::PinLocation);
                 }
                 if section == Section::Drop {
                     let (pm, _) = paint(&p);

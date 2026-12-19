@@ -16,9 +16,14 @@ use super::{CORNER, Ctx, ITEM_H, PAD_X, SEP_H};
 
 /// 全量重绘：内容 → premultiplied BGRA → UpdateLayeredWindow 上屏。
 pub(super) fn present(ctx: &Ctx) {
-    let Some(mut pix) = Pixmap::new(ctx.w as u32, ctx.h as u32) else {
+    let Some(pix) = paint(ctx) else {
         return;
     };
+    upload(ctx, pix);
+}
+
+pub(super) fn paint(ctx: &Ctx) -> Option<Pixmap> {
+    let mut pix = Pixmap::new(ctx.w as u32, ctx.h as u32)?;
     let p = ctx.palette;
     let s = ctx.scale;
     let item_h = (ITEM_H as f32 * s) as i32;
@@ -64,6 +69,12 @@ pub(super) fn present(ctx: &Ctx) {
         }
         use crate::render::icon::{self, Icon};
         let glyph = match it.id {
+            41101 => Icon::Toolbar,
+            41102 | 41005 => Icon::Freehand,
+            41001 => Icon::Copy,
+            41002 => Icon::Save,
+            41003 => Icon::Cross,
+            41004 => Icon::Exit,
             crate::app::IDM_SHOT => Icon::Capture,
             crate::app::IDM_PIN => Icon::Pin,
             crate::app::IDM_EXIT => Icon::Exit,
@@ -91,6 +102,9 @@ pub(super) fn present(ctx: &Ctx) {
     }
 
     // premultiplied RGBA → BGRA 上屏
+    Some(pix)
+}
+fn upload(ctx: &Ctx, pix: Pixmap) {
     convert_rgba_to_bgra(pix.data(), ctx.dib_bits as usize, ctx.w, 0, 0, ctx.w, ctx.h, 1);
     unsafe {
         let hdc_screen = GetDC(None);

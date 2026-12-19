@@ -9,7 +9,7 @@ use super::super::RowId;
 use super::{KeyGroup, KeyRowSpec};
 use crate::i18n::SettingsKey as K;
 /// 快捷键行元数据（顺序即界面顺序：**同组内相邻**，组与组之间由子页签分隔，ADR 0041）。
-pub const KEY_ROWS: [KeyRowSpec; 22] = [
+pub const KEY_ROWS: [KeyRowSpec; 23] = [
     // ── 子页签「截图」─────────────────────────────────────────────
     KeyRowSpec::hotkey(
         RowId::HotkeyShot,
@@ -197,6 +197,17 @@ pub const KEY_ROWS: [KeyRowSpec; 22] = [
         |cfg, vk, mods| {
             cfg.hotkey.clear_drop_key = vk;
             cfg.hotkey.clear_drop_modifiers = mods;
+        },
+    ),
+    KeyRowSpec::hotkey(
+        RowId::HotkeyCopyDrop,
+        K::KeyCopyDrop,
+        KeyGroup::Drop,
+        false,
+        |hk, _| (hk.copy_drop_key, hk.copy_drop_modifiers),
+        |cfg, vk, mods| {
+            cfg.hotkey.copy_drop_key = vk;
+            cfg.hotkey.copy_drop_modifiers = mods;
         },
     ),
 ];

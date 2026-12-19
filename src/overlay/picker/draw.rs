@@ -40,7 +40,7 @@ const OFFSET_BASE: f32 = 20.0;
 /// 浮层内边距。
 const PAD_BASE: f32 = 10.0;
 /// 浮层圆角。
-const RADIUS_BASE: f32 = 6.0;
+const RADIUS_BASE: f32 = 16.0;
 /// 色块边长。
 const SWATCH_BASE: f32 = 22.0;
 /// 色块与数值的间距。
@@ -195,7 +195,7 @@ pub(super) fn render(pixmap: &mut Pixmap, picker: &Picker, src: &Pixmap, ui: Ui,
             w: swatch as i32,
             h: swatch as i32,
         };
-        rounded_rect(pixmap, sw, ui.f(2.0), c, Some(p.swatch_border));
+        rounded_rect(pixmap, sw, ui.f(11.0), c, Some(p.swatch_border));
     }
     // 文字垂直居中到色块
     let value_y = top + (swatch - value_h) / 2.0;

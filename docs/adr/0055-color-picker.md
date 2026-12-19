@@ -45,7 +45,7 @@ issue #255：日常核对界面颜色时需要临时吸取屏幕上某一点的�
 `surface::DIM_K = 255 - 120 = 135`，即选区外被压暗到约 **52.7%**。读 `display` 会得到错误色值
 （例：真实 `#AAAAAA` → 读到 `#5A5A5A`），而用户是照着屏幕判断颜色的。
 
-`original` 由 `BitBlt` / DDA 抓取，**不含鼠标指针**（`BitBlt` 不抓 cursor，AirSnip 也没画进去），
+`original` 由 `BitBlt` / DDA 抓取，**不含鼠标指针**（`BitBlt` 不抓 cursor，截图工具 也没画进去），
 所以 `original[准心坐标]` 就是「按下截图键那一刻那个像素的真实颜色」。
 
 `tiny_skia::Pixmap` 的数据是**预乘 RGBA**，必须 `demultiply()` 还原，否则半透明像素会被算暗

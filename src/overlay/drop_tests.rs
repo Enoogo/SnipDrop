@@ -60,6 +60,7 @@ fn drop_capture_and_edited_save() {
     cfg.quick_save.dir = Some(dir.to_string_lossy().into_owned());
     cfg.quick_save.name = Some("capture".into());
     cfg.quick_save.on_exist = ExistingFile::Overwrite;
+    cfg.drop.enabled = false;
     cfg.window_snap = false;
     cfg.color_picker = false;
     let mut help = Overlay::new(
@@ -141,6 +142,10 @@ fn manual_editor_preview() {
     let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
     let hwnd = Overlay::create_window(instance).unwrap();
     let cfg = Config {
+        drop: crate::settings::DropConfig {
+            edit: true,
+            ..Default::default()
+        },
         window_snap: false,
         color_picker: false,
         ui_scale: crate::settings::UiScale::P100,
@@ -149,7 +154,7 @@ fn manual_editor_preview() {
     };
     let source = Pixmap::load_png("Pictures/drop.png").unwrap();
     let mut canvas = Pixmap::new(1080, 650).unwrap();
-    canvas.fill(Color::from_rgba8(201, 192, 218, 255));
+    canvas.fill(Color::from_rgba8(174, 214, 196, 255));
     canvas.draw_pixmap(
         100,
         32,
@@ -167,10 +172,10 @@ fn manual_editor_preview() {
     };
     let mut o = Overlay::new(capture, crate::app::capture_options(&cfg)).unwrap();
     o.hwnd = hwnd;
-    o.on_lbutton_down(291, 92);
-    o.on_mouse_move(964, 321);
+    o.on_lbutton_down(135, 86);
+    o.on_mouse_move(969, 394);
     o.on_lbutton_up();
-    for (tool, x, y, a, b) in [(Tool::Rect, 844, 210, 961, 253), (Tool::Arrow, 775, 284, 843, 247)] {
+    for (tool, x, y, a, b) in [(Tool::Rect, 302, 145, 622, 184), (Tool::Arrow, 645, 309, 606, 192)] {
         o.apply_action(toolbar::Action::Tool(tool));
         o.on_lbutton_down(x, y);
         o.on_mouse_move(a, b);
@@ -186,14 +191,87 @@ fn manual_editor_preview() {
         &o.display,
         super::geometry::SelRect {
             x: 0,
-            y: 32,
+            y: 0,
             w: 1080,
-            h: 390,
+            h: 502,
         },
     )
     .unwrap()
     .save_png("target/editor.png")
     .unwrap();
+    let hit = o
+        .bar
+        .as_ref()
+        .unwrap()
+        .hits
+        .iter()
+        .find(|(_, a)| *a == toolbar::Action::Color(0))
+        .unwrap()
+        .0;
+    assert!(o.on_swatch_dblclick(hit.x + 4, hit.y + 4));
+    o.draw_region(super::geometry::SelRect {
+        x: 0,
+        y: 0,
+        w: 1080,
+        h: 650,
+    });
+    let rect = o.color_panel.as_ref().unwrap().rect;
+    super::surface::crop_pixmap(
+        &o.display,
+        super::geometry::SelRect {
+            x: rect.x - 18,
+            y: rect.y - 16,
+            w: rect.w + 36,
+            h: rect.h + 88,
+        },
+    )
+    .unwrap()
+    .save_png("target/colors.png")
+    .unwrap();
+    o.close_color_panel();
+    o.apply_action(toolbar::Action::Move);
+    o.color_picker = true;
+    let btn = o
+        .bar
+        .as_ref()
+        .unwrap()
+        .hits
+        .iter()
+        .find(|(_, a)| *a == toolbar::Action::Tool(Tool::Highlight))
+        .unwrap()
+        .0;
+    let (x, y) = (btn.x + btn.w / 2, btn.y + btn.h / 2);
+    o.on_mouse_move(x, y);
+    o.refresh_picker(x, y);
+    o.on_tip_hover(x, y);
+    o.on_tip_timer();
+    let bubble = o.tip.bubble.as_ref().unwrap().rect;
+    let lens = o.picker.rect.unwrap();
+    let overlap = super::geometry::intersect_rect(bubble, lens).expect("test requires overlapping layers");
+    let frame = super::geometry::SelRect {
+        x: 0,
+        y: 0,
+        w: 1080,
+        h: 650,
+    };
+    o.draw_region(frame);
+    let pixel = |pm: &Pixmap| pm.pixel((overlap.x + overlap.w / 2) as u32, (overlap.y + overlap.h / 2) as u32);
+    let actual = pixel(&o.display);
+    super::surface::crop_pixmap(
+        &o.display,
+        super::geometry::SelRect {
+            x: x - 125,
+            y: btn.y - 20,
+            w: 365,
+            h: 228,
+        },
+    )
+    .unwrap()
+    .save_png("target/tooltip.png")
+    .unwrap();
+    o.picker.rect = None;
+    o.draw_region(frame);
+    assert_eq!(actual, pixel(&o.display));
     unsafe {
         DestroyWindow(hwnd).unwrap();
     }

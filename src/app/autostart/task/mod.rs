@@ -117,7 +117,7 @@ fn on_error(e: &windows::core::Error) -> AutostartState {
     if code == ERROR_FILE_NOT_FOUND.to_hresult() || code == ERROR_PATH_NOT_FOUND.to_hresult() {
         return AutostartState::NotSet;
     }
-    // 日志（`AIRSNIP_DEBUG`）：不进用户视野，与仓库其它调试输出同一口径
+    // 日志（`SNIPDROP_DEBUG`）：不进用户视野，与仓库其它调试输出同一口径
     debug(&format!("task query failed: {}", e.message()));
     AutostartState::Unknown(crate::i18n::SettingsKey::AutostartStateQueryFailed.text().to_string())
 }
@@ -130,9 +130,9 @@ fn unquote(s: &str) -> String {
         .to_string()
 }
 
-/// `AIRSNIP_DEBUG=1` 时打一行（查询失败原因多半是权限 / 策略，排障需要原文）。
+/// `SNIPDROP_DEBUG=1` 时打一行（查询失败原因多半是权限 / 策略，排障需要原文）。
 fn debug(msg: &str) {
-    if std::env::var_os("AIRSNIP_DEBUG").is_some() {
+    if std::env::var_os("SNIPDROP_DEBUG").is_some() {
         eprintln!("[snipdrop] autostart {msg}");
     }
 }

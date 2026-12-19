@@ -9,7 +9,7 @@ use tiny_skia::{Paint, PathBuilder, Stroke, Transform};
 use crate::editor::{Kind, Object, Point};
 
 use super::super::ui::Ui;
-use super::{ACCENT, ACCENT_B, ACCENT_G, CTRL_RADIUS_BASE};
+use super::CTRL_RADIUS_BASE;
 
 /// 选中箭头的控制柄（EDT-3）：控制点处画圆点，与端点之间用虚线辅助线连接。
 pub(in crate::overlay) fn draw_curve_handles(pixmap: &mut Pixmap, obj: &Object, ui: Ui) {
@@ -29,7 +29,8 @@ pub(in crate::overlay) fn draw_curve_handles(pixmap: &mut Pixmap, obj: &Object, 
         fill.set_color_rgba8(255, 255, 255, 255);
         pixmap.fill_path(&path, &fill, tiny_skia::FillRule::Winding, Transform::identity(), None);
         let mut edge = Paint::default();
-        edge.set_color_rgba8(ACCENT, ACCENT_G, ACCENT_B, 255);
+        let [r, g, b, a] = crate::overlay::shape::ACCENT.get();
+        edge.set_color_rgba8(r, g, b, a);
         let stroke = Stroke {
             width: ui.f(1.5),
             ..Default::default()

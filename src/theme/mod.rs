@@ -10,6 +10,8 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegG
 use windows::core::w;
 
 use crate::settings::ThemeSetting;
+mod accent;
+pub(crate) use accent::{COUNT, colors, configured, menu_theme, set_menu_theme};
 
 /// 系统当前主题。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,41 +58,41 @@ pub struct Palette {
 
 /// 深色配色（覆盖层工具栏现行风格）。
 pub const DARK: Palette = Palette {
-    bg: [20, 18, 24, 255],
-    container: [33, 31, 38, 255],
-    on_accent: [56, 30, 114, 255],
-    border: [147, 143, 153, 255],
-    icon: [230, 224, 233, 255],
-    icon_dim: [230, 224, 233, 96],
-    divider: [73, 69, 79, 255],
-    accent: [208, 188, 255, 255],
-    accent_soft: [79, 55, 139, 255],
+    bg: [16, 27, 23, 255],
+    container: [26, 41, 35, 255],
+    on_accent: [0, 56, 40, 255],
+    border: [135, 151, 141, 255],
+    icon: [220, 236, 227, 255],
+    icon_dim: [220, 236, 227, 96],
+    divider: [62, 78, 70, 255],
+    accent: [140, 232, 187, 255],
+    accent_soft: [7, 81, 61, 255],
     swatch_border: [0, 0, 0, 120],
     highlight_ink: [255, 230, 0, 208],
-    text: [230, 224, 233, 255],
-    text_dim: [202, 196, 208, 255],
-    row_hover: [230, 224, 233, 22],
-    toggle_on: [208, 188, 255, 255],
-    toggle_off: [73, 69, 79, 255],
+    text: [220, 236, 227, 255],
+    text_dim: [187, 207, 196, 255],
+    row_hover: [220, 236, 227, 22],
+    toggle_on: [140, 232, 187, 255],
+    toggle_off: [62, 78, 70, 255],
 };
 
 pub const LIGHT: Palette = Palette {
-    bg: [255, 251, 254, 255],
-    container: [243, 237, 247, 255],
+    bg: [248, 253, 249, 255],
+    container: [232, 246, 238, 255],
     on_accent: [255, 255, 255, 255],
-    border: [121, 116, 126, 255],
-    icon: [73, 69, 79, 255],
-    icon_dim: [29, 27, 32, 96],
-    divider: [202, 196, 208, 255],
-    accent: [103, 80, 164, 255],
-    accent_soft: [234, 221, 255, 255],
+    border: [108, 126, 116, 255],
+    icon: [57, 77, 67, 255],
+    icon_dim: [21, 35, 28, 96],
+    divider: [191, 209, 199, 255],
+    accent: [7, 106, 79, 255],
+    accent_soft: [181, 244, 211, 255],
     swatch_border: [0, 0, 0, 56],
     highlight_ink: [166, 124, 0, 224],
-    text: [29, 27, 32, 255],
-    text_dim: [73, 69, 79, 255],
-    row_hover: [29, 27, 32, 20],
-    toggle_on: [103, 80, 164, 255],
-    toggle_off: [231, 224, 236, 255],
+    text: [21, 35, 28, 255],
+    text_dim: [65, 85, 74, 255],
+    row_hover: [21, 35, 28, 20],
+    toggle_on: [134, 230, 179, 255],
+    toggle_off: [226, 237, 230, 255],
 };
 
 /// 根据设置解析最终主题：跟随系统则读注册表。

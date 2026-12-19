@@ -72,6 +72,8 @@ pub struct PinEdit {
     pub rect: (i32, i32, u32, u32),
     /// 贴图当前显示像素（straight RGBA，`PinWindow::export_content` 产出）。
     pub pixels: Pixmap,
+    pub full: Option<Pixmap>,
+    pub drop_edit: bool,
     /// 目标贴图窗口句柄（跨线程传原生值；完成消息回带给主线程）。
     pub target: usize,
 }

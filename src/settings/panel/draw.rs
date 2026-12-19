@@ -33,7 +33,7 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
         h: layout.height - 2 * margin,
     };
     rounded_rect(pixmap, body, 24. * s, p.bg, None);
-    icon::draw(pixmap, Icon::Capture, 36. * s, 34. * s, 32. * s, p.accent);
+    icon::logo(pixmap, 19. * s, 16. * s, 35. * s);
     draw_text(pixmap, 58. * s, 21. * s, "SnipDrop", 21. * s, p.text);
     if let Some(bar) = layout.tab_bar {
         rounded_rect(pixmap, bar, 22. * s, p.container, None);
@@ -41,10 +41,10 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
     if panel.section == Section::Drop {
         let x = nav + (16. * s) as i32;
         let top = (super::controls::CONTENT_HEADER_H as f32 * s) as i32;
-        let h = (54. * s) as i32;
+        let h = (45. * s) as i32;
         let w = panel.content_w() - x - (16. * s) as i32;
         rounded_rect(pixmap, SelRect { x, y: top, w, h }, 16. * s, p.container, None);
-        for row in [2, 4, 6, 8] {
+        for row in [2, 4, 6, 9] {
             if let Some(line) = tiny_skia::Rect::from_xywh(x as f32, (top + row * h) as f32, w as f32, s.max(1.)) {
                 pixmap.fill_rect(
                     line,
@@ -71,6 +71,7 @@ pub(super) fn render(pixmap: &mut Pixmap, panel: &Panel, layout: &Layout) {
         }
     }
     draw_content_header(pixmap, panel);
+    super::appearance::draw(pixmap, panel);
     super::drop_page::draw(pixmap, panel, layout);
     super::info::draw(pixmap, panel, layout);
     super::savepage::draw_help(pixmap, panel);
@@ -166,6 +167,23 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     if hovered && !matches!(row.kind, RowKind::Button) && !super::drop_page::disabled(panel, row.id) {
         rounded_rect(pixmap, row.hover, (6.0 * s) as f32, p.row_hover, None);
     }
+    if let RowId::Toolbar(slot) = row.id {
+        super::toolbar_page::leading(pixmap, panel, row, slot);
+    }
+    if matches!(row.id, RowId::DropArrange | RowId::DropMenuEdit) {
+        icon::draw(
+            pixmap,
+            if row.id == RowId::DropArrange {
+                Icon::Toolbar
+            } else {
+                Icon::Freehand
+            },
+            row.rect.x as f32 + 11. * s,
+            (row.rect.y + row.rect.h / 2) as f32,
+            23. * s,
+            p.accent,
+        );
+    }
     let size = 16.0 * s;
     let lx = row.rect.x as f32 + row.label_pad as f32;
     // 支持项目块与组头的标签由各自的绘制函数负责，此处不重复绘制
@@ -195,10 +213,6 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
 /// 返回 `None` 表示该行文案是静态的（用 `Row::label`）。
 pub(super) fn toggle_label(id: RowId, cfg: &crate::settings::Config) -> Option<&'static str> {
     match id {
-        RowId::PinPosCenter => Some(match cfg.pin_position {
-            crate::settings::PinPosition::Center => K::GeneralPinCenter.text(),
-            crate::settings::PinPosition::Original => K::GeneralPinOriginal.text(),
-        }),
         RowId::DoubleClick => Some(match cfg.double_click_action {
             crate::settings::DoubleClickAction::Pin => K::GeneralDoubleClickPin.text(),
             crate::settings::DoubleClickAction::Copy => K::GeneralDoubleClickCopy.text(),
@@ -216,17 +230,12 @@ pub(super) fn draw_text(pixmap: &mut Pixmap, x: f32, y: f32, text: &str, size: f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::{Config, DoubleClickAction, PinPosition};
+    use crate::settings::{Config, DoubleClickAction};
 
     /// ADR 0036：行内开关的文案必须跟状态走——关闭态写默认行为、开启态写被打开的那个行为，
     /// 否则用户只能看到一半含义（「·贴到屏幕」关掉是什么？）。
     #[test]
     fn toggle_labels_follow_state() {
-        let mut cfg = Config::default();
-        assert_eq!(toggle_label(RowId::PinPosCenter, &cfg), Some("贴图位置·截图原位置"));
-        cfg.pin_position = PinPosition::Center;
-        assert_eq!(toggle_label(RowId::PinPosCenter, &cfg), Some("贴图位置·屏幕中间"));
-
         let mut cfg = Config::default();
         assert_eq!(toggle_label(RowId::DoubleClick, &cfg), Some("双击选区空白·复制截图"));
         cfg.double_click_action = DoubleClickAction::Pin;

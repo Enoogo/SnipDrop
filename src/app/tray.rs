@@ -53,8 +53,8 @@ impl App {
             ..Default::default()
         };
         let ok = unsafe { Shell_NotifyIconW(NIM_ADD, &nid) }.as_bool();
-        if !ok && std::env::var_os("AIRSNIP_DEBUG").is_some() {
-            eprintln!("[airsnip] 托盘 NIM_ADD 失败，错误码 {:?}", unsafe {
+        if !ok && std::env::var_os("SNIPDROP_DEBUG").is_some() {
+            eprintln!("[snipdrop] 托盘 NIM_ADD 失败，错误码 {:?}", unsafe {
                 GetLastError()
             });
         }
@@ -169,7 +169,7 @@ impl App {
                 separator_before: false,
             },
         ];
-        let palette = crate::theme::palette(crate::theme::resolve(self.config.theme));
+        let palette = crate::theme::configured(&self.config);
         if let Some(id) = popmenu::popup(self.hwnd, items, palette) {
             self.handle_command(id as u16);
         }

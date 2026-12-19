@@ -121,7 +121,7 @@ impl Session {
             if let Some(size) = tiny_skia::IntSize::from_wh(self.w, self.h)
                 && let Some(px) = tiny_skia::Pixmap::from_vec(frame.clone(), size)
             {
-                let path = super::debug::log_dir().join("airsnip-longshot-frame0.png");
+                let path = super::debug::log_dir().join("snipdrop-longshot-frame0.png");
                 let _ = px.save_png(&path);
             }
         }

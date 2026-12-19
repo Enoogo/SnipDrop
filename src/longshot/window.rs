@@ -164,7 +164,7 @@ pub fn run(
             lpfnWndProc: Some(super::events::wndproc),
             hInstance: hinstance,
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
-            lpszClassName: w!("airsnip.longshot"),
+            lpszClassName: w!("snipdrop.longshot"),
             ..Default::default()
         };
         let _ = RegisterClassW(&wc);
@@ -191,7 +191,7 @@ pub fn run(
             // WS_EX_LAYERED：UpdateLayeredWindow 提交带圆角透明的像素（与工具栏一致）；
             // WS_EX_NOACTIVATE：不抢焦点（手动模式下用户自行在目标页面滚动，状态条不抢焦点）。
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            w!("airsnip.longshot"),
+            w!("snipdrop.longshot"),
             w!("长截图"), // i18n:keep（WS_POPUP 无标题栏，标题不可见；仅调试身份标识）
             WS_POPUP,
             bx,

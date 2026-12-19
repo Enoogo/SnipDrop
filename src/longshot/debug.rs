@@ -7,7 +7,7 @@
 //! 普通用户唯一要做的动作是「打开日志文件夹」把文件发过来。
 //!
 //! 高成本的**帧抽样**（每 25 拍落一对全屏 PNG，编码几十 ms/张）只在环境变量
-//! `AIRSNIP_DEBUG` 下做（[`verbose`]）；异常时刻的帧对落盘（「画面变了但判定为静止」/
+//! `SNIPDROP_DEBUG` 下做（[`verbose`]）；异常时刻的帧对落盘（「画面变了但判定为静止」/
 //! 定位失败）不受它影响，见 [`dump_pair`]。
 //!
 //! **测试里一律不写**（[`enabled`]）：拼接用例的模拟帧源会在几毫秒内跑几十拍，
@@ -35,7 +35,7 @@ const MAX_DUMPS: u32 = 6;
 /// 日志体积上限：超过就轮转成 `.log.1`（覆盖更旧的一份）。
 const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 
-/// 环境变量 `AIRSNIP_DEBUG`：只读一次（`verbose()` 在每拍上都会被调用）。
+/// 环境变量 `SNIPDROP_DEBUG`：只读一次（`verbose()` 在每拍上都会被调用）。
 static ENV: OnceLock<bool> = OnceLock::new();
 
 /// 日志 / 帧落盘是否启用：生产环境**常开**（ADR 0046），单元测试里关闭。
@@ -51,7 +51,7 @@ pub fn enabled() -> bool {
 /// 文本日志常开；帧 PNG 在 4K 下编码几十毫秒/张，每几秒一次会被感知为卡顿，
 /// 所以留一个环境变量台阶给开发者（普通用户复现问题靠异常帧落盘已够）。
 pub fn verbose() -> bool {
-    *ENV.get_or_init(|| std::env::var_os("AIRSNIP_DEBUG").is_some())
+    *ENV.get_or_init(|| std::env::var_os("SNIPDROP_DEBUG").is_some())
 }
 
 /// 日志目录名（`%TEMP%\snipdrop`）。反馈文本也要报这个目录，
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn logs_are_off_in_tests_but_on_in_production() {
         assert!(!enabled(), "测试里不应写真实日志（会污染 %TEMP%\\snipdrop）");
-        assert_eq!(verbose(), std::env::var_os("AIRSNIP_DEBUG").is_some());
+        assert_eq!(verbose(), std::env::var_os("SNIPDROP_DEBUG").is_some());
         assert_eq!(verbose(), verbose());
     }
 

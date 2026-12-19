@@ -13,17 +13,17 @@ use crate::overlay::geometry::{SelRect, in_rect};
 use crate::overlay::ui::Ui;
 
 /// 面板宽度基准值。
-const W_BASE: f32 = 208.0;
+const W_BASE: f32 = 252.0;
 /// 内边距基准值。
-const PAD_BASE: f32 = 8.0;
+const PAD_BASE: f32 = 16.0;
 /// 元素间距基准值。
-const GAP_BASE: f32 = 8.0;
+const GAP_BASE: f32 = 12.0;
 /// 色相条高度基准值。
 const HUE_H_BASE: f32 = 14.0;
 /// 饱和度 / 明度方块高度基准值。
 const SV_H_BASE: f32 = 104.0;
 /// 快捷色块边长基准值。
-const SW_BASE: f32 = 24.0;
+const SW_BASE: f32 = 29.0;
 /// 快捷色块间距基准值。
 const SW_GAP_BASE: f32 = 8.0;
 /// 快捷色块列数（行数由 `QUICK` 数量推出）。

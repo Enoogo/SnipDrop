@@ -208,6 +208,8 @@ pub struct Overlay {
     locked_selection: bool,
     /// 贴图编辑目标句柄（ADR 0028）：完成时随结果回带给主线程写回贴图。
     pin_edit_target: Option<usize>,
+    full_edit: Option<tiny_skia::Pixmap>,
+    drop_edit: bool,
     /// 文本输入中状态（EDT-4）。
     text_edit: Option<TextEdit>,
     /// 当前工具栏布局（选区存在时才有）。

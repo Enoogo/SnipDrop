@@ -7,8 +7,10 @@ use tiny_skia::{Paint, PathBuilder, Pixmap, Rect, Transform};
 
 use crate::overlay::geometry::SelRect;
 
-/// 选区与候选框共用的强调色。
-pub(crate) const ACCENT: [u8; 3] = [103, 80, 164];
+// 截图线程启动时绑定当前色板，选区、吸附框和标注手柄共用一个颜色。
+thread_local! {
+    pub(super) static ACCENT:std::cell::Cell<[u8;4]>=const{std::cell::Cell::new(crate::theme::LIGHT.accent)};
+}
 
 /// 由 RGBA 构造纯色画刷。
 pub(crate) fn paint_of(color: [u8; 4]) -> Paint<'static> {
