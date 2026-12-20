@@ -1,49 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 贴图边框（M2b）：内容四周 1px 蓝色描边，烘焙进窗口像素（分层窗口无系统边框可用）。
-//! 替代早期的发光阴影方案 —— 用户反馈阴影难以调出自然效果，改为简洁的 1px 蓝框。
-
+//! PIN-3 装饰边框在缩放后绘制，保持物理像素宽度，不参与导出。
 use tiny_skia::Pixmap;
-
-/// 四周扩展像素（边框 1px，内容区在画布 (1,1) 起）。
-pub const BORDER_PAD: u32 = 1;
-
-/// 边框蓝（DodgerBlue，深色/浅色桌面上都清晰）。
-const BORDER_COLOR: [u8; 4] = [0x1E, 0x90, 0xFF, 255];
-
-/// 给 premultiplied 内容图生成带 1px 蓝色边框的扩展像素图；
-/// `on == false` 时原样返回（边框关闭）。
-/// 返回图尺寸 = (w + 2, h + 2)，内容位于左上角 (1, 1)，边框为外圈一行像素。
+use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+thread_local! {
+    static STYLE:std::cell::Cell<(u32,[u8;3],bool)>=const{std::cell::Cell::new((1,[30,144,255],true))};
+}
+pub(super) fn pad() -> u32 {
+    STYLE.get().0
+}
+pub(super) fn capturable() -> bool {
+    STYLE.get().2
+}
+pub(super) fn capture(hwnd: HWND, allow: bool) {
+    unsafe {
+        let _ = SetWindowDisplayAffinity(hwnd, if allow { WDA_NONE } else { WDA_EXCLUDEFROMCAPTURE });
+    }
+}
+pub(super) fn configure(cfg: &crate::settings::Config) {
+    let style = (cfg.pin_width.clamp(1, 32) as u32, cfg.pin_color, cfg.pin_capturable);
+    let old = STYLE.replace(style);
+    let handles = super::pins().clone();
+    for h in handles {
+        let hwnd = HWND(h as *mut _);
+        if old.2 != style.2 {
+            capture(hwnd, style.2);
+        }
+        if let Some(win) = unsafe { super::dib::pin_from(hwnd) }
+            && ((win.pad > 0) != cfg.pin_border || cfg.pin_border && (old.0 != style.0 || old.1 != style.1))
+        {
+            win.toggle_border(cfg.pin_border);
+        }
+    }
+}
 pub(super) fn with_border(src: &Pixmap, on: bool) -> Option<Pixmap> {
     if !on {
         return Some(src.clone());
     }
+    let (p, [r, g, b], _) = STYLE.get();
     let (w, h) = (src.width(), src.height());
-    let (ow, oh) = (w + 2, h + 2);
-    let mut out = Pixmap::new(ow, oh)?;
-    out.fill(tiny_skia::Color::TRANSPARENT);
-    let data = out.data_mut();
-
-    // 上边 / 下边整行
-    for off in [0usize, (oh - 1) as usize * ow as usize] {
-        for x in 0..ow as usize {
-            let o = (off + x) * 4;
-            data[o..o + 4].copy_from_slice(&BORDER_COLOR);
-        }
-    }
-    // 左边 / 右边（跳过已填的角落行）
-    for y in 1..(oh - 1) as usize {
-        let row = y * ow as usize;
-        for x in [0usize, ow as usize - 1] {
-            let o = (row + x) * 4;
-            data[o..o + 4].copy_from_slice(&BORDER_COLOR);
-        }
-    }
-
-    // 内容盖回（src 已 premultiplied，直接拷贝）
-    for y in 0..h {
-        let src_row = &src.data()[y as usize * w as usize * 4..(y + 1) as usize * w as usize * 4];
-        let dst = &mut out.data_mut()[(1 + y) as usize * ow as usize * 4..(2 + y) as usize * ow as usize * 4];
-        dst[4..(w + 1) as usize * 4].copy_from_slice(src_row);
+    let ow = w + 2 * p;
+    let mut out = Pixmap::new(ow, h + 2 * p)?;
+    out.fill(tiny_skia::Color::from_rgba8(r, g, b, 255));
+    for (y, row) in src.data().chunks_exact(w as usize * 4).enumerate() {
+        let off = ((y + p as usize) * ow as usize + p as usize) * 4;
+        out.data_mut()[off..off + row.len()].copy_from_slice(row);
     }
     Some(out)
 }
@@ -92,4 +92,45 @@ mod tests {
         let cx = 5 * 10 + 5;
         assert_eq!(d[cx * 4 + 3], 0);
     }
+}
+
+#[test]
+#[ignore = "creates temporary layered pins"]
+fn drop_pin_geometry_capture_and_reset() {
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
+    let mut cfg = crate::settings::Config::default();
+    let mut img = Pixmap::new(160, 100).unwrap();
+    img.fill(tiny_skia::Color::WHITE);
+    let hwnd = super::create(img, instance, cfg.pin_position, Some((120, 110)), true).unwrap();
+    let check = |expected| {
+        let mut flags = 0;
+        unsafe {
+            GetWindowDisplayAffinity(hwnd, &mut flags).unwrap();
+        }
+        assert_eq!(flags, expected);
+    };
+    check(WDA_NONE.0);
+    cfg.pin_capturable = false;
+    cfg.pin_width = 4;
+    cfg.pin_color = [22, 84, 198];
+    configure(&cfg);
+    check(WDA_EXCLUDEFROMCAPTURE.0);
+    let win = unsafe { super::dib::pin_from(hwnd) }.unwrap();
+    assert_eq!(win.pad, 4);
+    assert_eq!(&win.scaled.data()[..4], &[22, 84, 198, 255]);
+    win.rescale_preview(2.);
+    assert_eq!(win.export_content().unwrap().width(), 320);
+    unsafe {
+        SetWindowPos(hwnd, None, 300, 200, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE).unwrap();
+    }
+    win.reset();
+    assert_eq!(win.content_screen_rect(), (124, 114, 160, 100));
+    cfg.pin_border = false;
+    configure(&cfg);
+    assert_eq!(unsafe { super::dib::pin_from(hwnd) }.unwrap().pad, 0);
+    unsafe {
+        DestroyWindow(hwnd).unwrap();
+    }
+    configure(&crate::settings::Config::default());
 }

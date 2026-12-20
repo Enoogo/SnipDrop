@@ -1,132 +1,164 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 行缓冲（LNG-4）：定宽、可变高的 RGBA 行队列，作为拼接画布。
-//! 用 `VecDeque<Vec<u8>>` 而非连续 `Vec<u8>`：向上滚动（LNG-10）需要频繁在头部插入，
-//! 连续缓冲每次前置都是 O(n) 拷贝（多帧累积成 O(n²)），行队列两端都是 O(1)。
+//! LNG-4/7 按滚动段索引。负行号用于向上拼接，超出内存预算后新段写入临时文件。
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{self, Seek, SeekFrom, Write};
+use std::os::windows::fs::{FileExt, OpenOptionsExt};
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_TEMPORARY, FILE_FLAG_DELETE_ON_CLOSE};
 
-use std::collections::VecDeque;
+const RAM: usize = 64 << 20;
+type Mask = (u32, u32, [u8; 4]);
 
-use tiny_skia::Pixmap;
+enum Block {
+    Memory(Vec<u8>),
+    Disk(u64),
+}
 
-/// 定宽、可变高的行缓冲（每行 `w * 4` 字节 RGBA）。
 pub struct RowBuffer {
-    w: u32,
-    rows: VecDeque<Vec<u8>>,
+    stride: usize,
+    blocks: BTreeMap<i64, Block>,
+    first: i64,
+    end: i64,
+    resident: usize,
+    budget: usize,
+    spill: Option<File>,
 }
 
 impl RowBuffer {
     pub fn new(w: u32) -> Self {
         Self {
-            w,
-            rows: VecDeque::new(),
+            stride: w as usize * 4,
+            blocks: BTreeMap::new(),
+            first: 0,
+            end: 0,
+            resident: 0,
+            budget: RAM,
+            spill: None,
         }
     }
-
+    #[cfg(test)]
+    pub fn force_spill(&mut self) {
+        self.budget = 0;
+    }
     pub fn height(&self) -> u32 {
-        self.rows.len() as u32
+        (self.end - self.first) as u32
     }
 
-    /// 取第 `y` 行（调用方保证 `y < height`）。
-    pub fn row(&self, y: u32) -> &[u8] {
-        &self.rows[y as usize]
+    fn store(&mut self, bytes: Vec<u8>) -> io::Result<Block> {
+        if self.resident + bytes.len() <= self.budget {
+            self.resident += bytes.len();
+            return Ok(Block::Memory(bytes));
+        }
+        if self.spill.is_none() {
+            static ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let n = ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("snipdrop-{}-{n}.tmp", std::process::id()));
+            self.spill = Some(
+                File::options()
+                    .read(true)
+                    .write(true)
+                    .create_new(true)
+                    .share_mode(0)
+                    .attributes(FILE_ATTRIBUTE_TEMPORARY.0)
+                    .custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0)
+                    .open(path)?,
+            );
+        }
+        let file = self.spill.as_mut().unwrap();
+        let offset = file.seek(SeekFrom::End(0))?;
+        file.write_all(&bytes)?;
+        Ok(Block::Disk(offset))
     }
 
-    fn stride(&self) -> usize {
-        self.w as usize * 4
-    }
-
-    /// 把 `src` 的 `[y0, y1)` 行追加到末尾。
-    pub fn append(&mut self, src: &[u8], y0: u32, y1: u32) {
-        let s = self.stride();
-        for y in y0..y1 {
-            let off = y as usize * s;
-            if off + s > src.len() {
-                break;
+    pub fn insert(&mut self, src: &[u8], y0: u32, y1: u32, masks: &[Mask], front: bool) -> io::Result<()> {
+        let s = self.stride;
+        if y0 >= y1 {
+            return Ok(());
+        }
+        let data = src
+            .get(y0 as usize * s..y1 as usize * s)
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        let mut bytes = data.to_vec();
+        if !masks.is_empty() {
+            for row in bytes.chunks_exact_mut(s) {
+                mask_row(row, masks)
             }
-            self.rows.push_back(src[off..off + s].to_vec());
         }
+        let block = self.store(bytes)?;
+        let n = i64::from(y1 - y0);
+        let start = if front {
+            self.first -= n;
+            self.first
+        } else {
+            self.end += n;
+            self.end - n
+        };
+        self.blocks.insert(start, block);
+        Ok(())
     }
 
-    /// 把 `src` 的 `[y0, y1)` 行插入到开头（向上滚动用，LNG-10）。
-    /// 倒序 `push_front` 以保持 `[y0, y1)` 的原始顺序。
-    pub fn prepend(&mut self, src: &[u8], y0: u32, y1: u32) {
-        let s = self.stride();
-        for y in (y0..y1).rev() {
-            let off = y as usize * s;
-            if off + s > src.len() {
-                continue;
+    pub fn read(&self, y: u32, dst: &mut [u8]) -> io::Result<()> {
+        let at = self.first + i64::from(y);
+        let (&start, block) = self
+            .blocks
+            .range(..=at)
+            .next_back()
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        let off = (at - start) as u64 * self.stride as u64;
+        match block {
+            Block::Memory(data) => dst.copy_from_slice(&data[off as usize..off as usize + self.stride]),
+            Block::Disk(pos) => {
+                let file = self.spill.as_ref().unwrap();
+                let mut done = 0;
+                while done < dst.len() {
+                    let n = file.seek_read(&mut dst[done..], pos + off + done as u64)?;
+                    if n == 0 {
+                        return Err(io::ErrorKind::UnexpectedEof.into());
+                    }
+                    done += n;
+                }
             }
-            self.rows.push_front(src[off..off + s].to_vec());
         }
+        Ok(())
     }
 
-    /// 把 `src` 的 `[y0, y1)` 行追加到末尾（`masks` 列区间用指定颜色填平）。
-    pub fn append_masked(&mut self, src: &[u8], y0: u32, y1: u32, masks: &[(u32, u32, [u8; 4])]) {
-        if masks.is_empty() {
-            self.append(src, y0, y1);
-            return;
-        }
-        let s = self.stride();
-        for y in y0..y1 {
-            let off = y as usize * s;
-            if off + s > src.len() {
-                break;
-            }
-            let mut row = src[off..off + s].to_vec();
-            mask_row(&mut row, masks);
-            self.rows.push_back(row);
+    fn discard(&mut self, key: i64) {
+        if let Some(Block::Memory(data)) = self.blocks.remove(&key) {
+            self.resident -= data.len()
         }
     }
-
-    /// 把 `src` 的 `[y0, y1)` 行插入到开头（`masks` 列区间同样填平）。
-    pub fn prepend_masked(&mut self, src: &[u8], y0: u32, y1: u32, masks: &[(u32, u32, [u8; 4])]) {
-        if masks.is_empty() {
-            self.prepend(src, y0, y1);
-            return;
-        }
-        let s = self.stride();
-        for y in (y0..y1).rev() {
-            let off = y as usize * s;
-            if off + s > src.len() {
-                continue;
-            }
-            let mut row = src[off..off + s].to_vec();
-            mask_row(&mut row, masks);
-            self.rows.push_front(row);
-        }
-    }
-
-    /// 删除开头 `n` 行（固定页眉检测后从画布剔除，LNG-5）。
     pub fn remove_top(&mut self, n: u32) {
-        for _ in 0..n.min(self.height()) {
-            self.rows.pop_front();
+        self.first = (self.first + i64::from(n)).min(self.end);
+        while let Some(&key) = self.blocks.keys().next() {
+            if self.blocks.keys().nth(1).copied().unwrap_or(self.end) > self.first {
+                break;
+            }
+            self.discard(key);
+        }
+        // 裁掉首帧页眉后对齐索引，避免后续向上拼接覆盖残留的首段键。
+        if let Some(&key) = self.blocks.keys().next()
+            && key < self.first
+        {
+            let skip = (self.first - key) as usize * self.stride;
+            let mut b = self.blocks.remove(&key).unwrap();
+            match &mut b {
+                Block::Memory(v) => {
+                    v.drain(..skip);
+                    self.resident -= skip;
+                }
+                Block::Disk(offset) => *offset += skip as u64,
+            }
+            self.blocks.insert(self.first, b);
         }
     }
-
-    /// 删除末尾 `n` 行（固定页脚检测后从画布剔除，LNG-5）。
     pub fn remove_bottom(&mut self, n: u32) {
-        for _ in 0..n.min(self.height()) {
-            self.rows.pop_back();
+        self.end = (self.end - i64::from(n)).max(self.first);
+        while let Some(&key) = self.blocks.keys().next_back() {
+            if key < self.end && self.first < self.end {
+                break;
+            }
+            self.discard(key);
         }
-    }
-
-    /// 把另一行缓冲的所有行追加到末尾（输出时拼装 页眉 + 内容 + 页脚）。
-    pub fn append_buffer(&mut self, other: &RowBuffer) {
-        for row in &other.rows {
-            self.rows.push_back(row.clone());
-        }
-    }
-
-    /// 转为像素图（尺寸非法时返回 None）。
-    pub fn into_pixmap(self) -> Option<Pixmap> {
-        let h = self.height();
-        if self.w == 0 || h == 0 {
-            return None;
-        }
-        let mut data = Vec::with_capacity(self.stride() * h as usize);
-        for row in &self.rows {
-            data.extend_from_slice(row);
-        }
-        Pixmap::from_vec(data, tiny_skia::IntSize::from_wh(self.w, h)?)
     }
 }
 
@@ -145,47 +177,26 @@ fn mask_row(row: &mut [u8], masks: &[(u32, u32, [u8; 4])]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn row_bytes(w: u32, v: u8) -> Vec<u8> {
-        vec![v; w as usize * 4]
-    }
-
     #[test]
-    fn append_prepend_trim_keeps_rows_in_order() {
-        let w = 2;
-        let mut buf = RowBuffer::new(w);
-        let src: Vec<u8> = (1u8..=4).flat_map(|v| row_bytes(w, v)).collect();
-
-        buf.append(&src, 0, 2); // 行 1,2
-        assert_eq!(buf.height(), 2);
-        assert_eq!(buf.row(0), row_bytes(w, 1));
-        assert_eq!(buf.row(1), row_bytes(w, 2));
-
-        buf.prepend(&src, 2, 4); // 头部插入 行 3,4
-        assert_eq!(buf.height(), 4);
-        assert_eq!(buf.row(0), row_bytes(w, 3));
-        assert_eq!(buf.row(1), row_bytes(w, 4));
-        assert_eq!(buf.row(3), row_bytes(w, 2));
-
-        buf.remove_top(1);
-        assert_eq!(buf.height(), 3);
-        assert_eq!(buf.row(0), row_bytes(w, 4));
-
-        buf.remove_bottom(2);
-        assert_eq!(buf.height(), 1);
-        assert_eq!(buf.row(0), row_bytes(w, 4));
-
-        let pixmap = buf.into_pixmap().expect("尺寸合法");
-        assert_eq!((pixmap.width(), pixmap.height()), (w, 1));
-    }
-
-    #[test]
-    fn out_of_range_rows_are_ignored() {
-        let mut buf = RowBuffer::new(1);
-        let src = row_bytes(1, 7);
-        buf.append(&src, 5, 9); // 越界，忽略
-        buf.prepend(&src, 3, 1); // 逆序，忽略
-        assert_eq!(buf.height(), 0);
-        assert!(buf.into_pixmap().is_none());
+    fn spill_both_directions_trim_and_undo() {
+        for budget in [0, 16, RAM] {
+            let mut buf = RowBuffer::new(2);
+            buf.budget = budget;
+            let src: Vec<_> = (1u8..=5).flat_map(|n| [n; 8]).collect();
+            buf.insert(&src, 0, 3, &[], false).unwrap();
+            buf.remove_top(1);
+            buf.remove_bottom(1);
+            buf.insert(&src, 3, 5, &[], true).unwrap();
+            buf.insert(&src, 2, 3, &[], false).unwrap();
+            for (i, v) in [4, 5, 2, 3].into_iter().enumerate() {
+                let mut dst = [0; 8];
+                buf.read(i as u32, &mut dst).unwrap();
+                assert_eq!(dst, [v; 8]);
+            }
+            buf.remove_top(2);
+            buf.remove_bottom(1);
+            assert_eq!(buf.height(), 1);
+            assert!(buf.insert(&src, 8, 9, &[], false).is_err());
+        }
     }
 }

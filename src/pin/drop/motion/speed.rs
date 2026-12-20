@@ -10,6 +10,8 @@ pub(super) struct SpeedGate {
     since: Instant,
     speed: u16,
     delay: Duration,
+    timeout: Duration,
+    armed_at: Option<Instant>,
 }
 
 impl SpeedGate {
@@ -19,8 +21,15 @@ impl SpeedGate {
             sampled: now,
             since: now,
             speed,
+            armed_at: None,
+            timeout: Duration::ZERO,
             delay: Duration::from_millis(ms.into()),
         }
+    }
+
+    pub(super) fn timeout(mut self, ms: u32) -> Self {
+        self.timeout = Duration::from_millis(ms.into());
+        self
     }
 
     pub(super) fn restart(&mut self, pt: POINT, now: Instant) {
@@ -31,6 +40,15 @@ impl SpeedGate {
 
     pub(super) fn ready(&mut self, pt: POINT, now: Instant) -> bool {
         // 同一坐标的计时器消息只推进持续时间，不能把一次慢移拆成若干次静止和一次快移。
+        // OLE 取消会重新进入本地拖动循环，restart 不能清除过期锁。
+        if !self.timeout.is_zero() {
+            if self.armed_at.is_none() && now.duration_since(self.since) >= self.delay {
+                self.armed_at = Some(self.since + self.delay);
+            }
+            if self.armed_at.is_some_and(|t| now.duration_since(t) >= self.timeout) {
+                return false;
+            }
+        }
         if pt != self.last {
             let dx = f64::from(pt.x) - f64::from(self.last.x);
             let dy = f64::from(pt.y) - f64::from(self.last.y);
@@ -56,6 +74,24 @@ impl SpeedGate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn timeout_latches_until_next_press() {
+        let t = Instant::now();
+        let p = POINT::default();
+        let at = |n| t + Duration::from_millis(n);
+        let mut gate = SpeedGate::new(p, t, 0, 300).timeout(1000);
+        assert!(gate.ready(p, at(300)));
+        gate.restart(p, at(600));
+        assert!(!gate.ready(p, at(899)));
+        assert!(gate.ready(p, at(1299)));
+        assert!(!gate.ready(p, at(1300)));
+        gate.restart(p, at(1310));
+        assert!(!gate.ready(p, at(3000)));
+        let mut next = SpeedGate::new(p, at(3000), 0, 300).timeout(0);
+        assert!(!next.ready(p, at(3299)));
+        assert!(next.ready(p, at(3300)));
+        assert!(next.ready(p, at(999999)));
+    }
     #[test]
     fn stationary_includes_boundary_and_resets_on_one_pixel() {
         let t = Instant::now();

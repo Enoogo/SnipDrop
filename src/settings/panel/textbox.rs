@@ -113,6 +113,12 @@ impl Editing {
 fn current(panel: &Panel, id: RowId, editing: bool) -> String {
     let d = panel.config.drop;
     let (value, unit) = match id {
+        RowId::DropTimeout => (d.timeout_ms.to_string(), " ms"),
+        RowId::PinWidth => (panel.config.pin_width.to_string(), " px"),
+        RowId::PinColor => {
+            let [r, g, b] = panel.config.pin_color;
+            (format!("#{r:02X}{g:02X}{b:02X}"), "")
+        }
         RowId::DropScale => (d.percent.to_string(), "%"),
         RowId::DropMinEdge => (d.min_edge.to_string(), " px"),
         RowId::DropEnlargeEdge => (d.enlarge_edge.to_string(), " px"),
@@ -138,6 +144,9 @@ pub(super) fn begin(panel: &mut Panel, id: RowId) {
 pub(super) fn commit(panel: &mut Panel) {
     let Some(e) = panel.editing.take() else { return };
     let text = e.value();
+    if super::appearance::commit_field(panel, e.id, &text) {
+        return;
+    }
     if e.id != RowId::QuickName {
         super::drop_page::commit(panel, e.id, &text);
         return;
@@ -150,7 +159,6 @@ pub(super) fn commit(panel: &mut Panel) {
 }
 
 /// 把输入法候选框锚到自绘光标处（ADR 0041；坐标为客户区，面板无边框时与窗口坐标同源）。
-/// 与覆盖层文本输入（`overlay::ime`）同一套做法：`CFS_CANDIDATEPOS` + `CFS_POINT`。
 pub(super) fn sync_ime_pos(panel: &Panel) {
     let Some(e) = panel.editing.as_ref() else {
         return;
@@ -197,10 +205,7 @@ fn template_row(panel: &Panel, id: RowId) -> Option<super::controls::Row> {
     })
 }
 
-/// 输入框里「看得见的那一段」与光标偏移（纯函数，便于单测）：
-/// 光标始终留在框内——先向左取够前缀，再向右补到宽度用完。
-/// 起点用**二分**而不是逐字符向左收缩：逐字符是 O(n²) 的 DirectWrite 布局，
-/// 上百字符的路径每按一次键都要跑一遍。
+/// 二分查找容纳光标的最长前缀，再补右侧可见字符。
 pub(super) fn visible_slice(e: &Editing, inner_w: f32, measure: &dyn Fn(&str) -> f32) -> (String, f32) {
     let chars = e.chars();
     let caret = e.caret();

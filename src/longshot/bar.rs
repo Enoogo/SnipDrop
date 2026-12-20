@@ -219,6 +219,7 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
         Hint::Cancelled => L::HintCancelled.text(),
         Hint::Finished => L::HintFinished.text(),
         Hint::Failed => L::HintFailed.text(),
+        Hint::StorageError => L::StorageError.text(),
         Hint::Transparent => L::HintTransparent.text(),
     };
     let tx = ui.px(PAD_BASE + BTN_BASE + 4.) as f32;

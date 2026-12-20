@@ -69,16 +69,14 @@ pub(super) fn paint(ctx: &Ctx) -> Option<Pixmap> {
         }
         use crate::render::icon::{self, Icon};
         let glyph = match it.id {
-            41101 => Icon::Toolbar,
-            41102 | 41005 => Icon::Freehand,
-            41001 => Icon::Copy,
-            41002 => Icon::Save,
-            41003 => Icon::Cross,
-            41004 => Icon::Exit,
             crate::app::IDM_SHOT => Icon::Capture,
             crate::app::IDM_PIN => Icon::Pin,
             crate::app::IDM_EXIT => Icon::Exit,
-            _ => Icon::General,
+            _ => crate::settings::MenuAction::ALL
+                .into_iter()
+                .find(|a| a.command() == it.id)
+                .map(|a| a.icon())
+                .unwrap_or(Icon::General),
         };
         let color = if ctx.hover == Some(i) { p.accent } else { p.text };
         icon::draw(

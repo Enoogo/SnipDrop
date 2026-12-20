@@ -81,7 +81,8 @@ pub(super) fn cancel_press(hwnd: HWND) {
     });
 }
 
-pub(super) fn request(hwnd: HWND) {
+pub(in crate::pin) fn request(hwnd: HWND) {
+    super::slide::cancel(hwnd);
     let cfg = CONFIG.get();
     let ready = cfg.animate_close
         && WINDOWS.with_borrow_mut(|list| {

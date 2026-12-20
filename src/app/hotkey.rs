@@ -7,7 +7,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_ICONWARNING, MB_OK};
 
-use super::{App, ID_HOTKEY_CLEAR_DROP, ID_HOTKEY_PIN, ID_HOTKEY_SHOT, message_box, mouse};
+use super::{App, ID_HOTKEY_CLEAR_DROP, ID_HOTKEY_PIN, ID_HOTKEY_SHOT, ID_HOTKEY_TOGGLE_DROP, message_box, mouse};
 
 const ERROR_HOTKEY_ALREADY_REGISTERED: u32 = 1409;
 
@@ -19,6 +19,7 @@ impl App {
             let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_SHOT);
             let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_PIN);
             let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_CLEAR_DROP);
+            let _ = UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_TOGGLE_DROP);
         }
         let hk = &self.config.hotkey;
         use crate::i18n::AppKey as A;
@@ -29,6 +30,12 @@ impl App {
             A::HotkeyNameCapture.text(),
         );
         self.register_one(ID_HOTKEY_PIN, hk.pin_key, hk.pin_modifiers, A::HotkeyNamePin.text());
+        self.register_one(
+            ID_HOTKEY_TOGGLE_DROP,
+            hk.toggle_drop_key,
+            hk.toggle_drop_modifiers,
+            crate::i18n::SettingsKey::KeyDropToggle.text(),
+        );
         self.register_one(
             ID_HOTKEY_CLEAR_DROP,
             hk.clear_drop_key,
@@ -87,9 +94,14 @@ impl App {
     }
 
     /// 全局热键分发（SYS-2）。
-    pub fn handle_hotkey(&self, id: i32) {
+    pub fn handle_hotkey(&mut self, id: i32) {
         match id {
             ID_HOTKEY_SHOT => self.start_capture(),
+            ID_HOTKEY_TOGGLE_DROP if self.config.hotkey.toggle_drop_key != crate::settings::UNBOUND => {
+                self.config.drop.enabled ^= true;
+                crate::pin::drop::configure(self.config.drop);
+                self.config.save();
+            }
             ID_HOTKEY_CLEAR_DROP if self.config.hotkey.clear_drop_key != crate::settings::UNBOUND => {
                 crate::pin::drop::clear()
             }

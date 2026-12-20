@@ -359,8 +359,8 @@ fn canvas_respects_height_limit() {
         c.push(&view(&page, w, 20, view_h), view_h),
         Step::Appended { offset: 10, rows: 10 }
     ); // 80
-    assert_eq!(c.push(&view(&page, w, 30, view_h), view_h), Step::Limit); // 90 > 85
-    assert_eq!(c.height(), 80);
+    assert_eq!(c.push(&view(&page, w, 30, view_h), view_h), Step::Limit); // 填入最后 5 行
+    assert_eq!(c.height(), 85);
 }
 
 fn view(page: &[u8], w: u32, y0: u32, h: u32) -> Vec<u8> {
@@ -444,4 +444,20 @@ fn suspect_transparency_needs_repeated_failed_frames() {
         Step::Appended { .. }
     ));
     assert!(!c2.suspect_transparency(), "成功拼入后应复位");
+}
+
+#[test]
+fn streaming_beyond_legacy_limit_preserves_all_rows() {
+    let mut c = Canvas::new(2, params(), u32::MAX);
+    c.rows.force_spill();
+    assert_eq!(c.max_height, 2_147_483_647);
+    let pixels: Vec<u8> = (0u32..70000).flat_map(|v| v.to_le_bytes().repeat(2)).collect();
+    c.rows.insert(&pixels, 0, 70000, &[], false).unwrap();
+    c.content_rows = c.rows.height();
+    let mut png = Vec::new();
+    c.encode(&mut png).unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
+    let mut out = vec![0; pixels.len()];
+    assert_eq!(reader.next_frame(&mut out).unwrap().height, 70000);
+    assert_eq!(out, pixels);
 }

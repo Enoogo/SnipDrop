@@ -53,11 +53,11 @@ fn on_key(panel: &mut Panel, vk: u32, ctrl: bool) -> bool {
         return false;
     }
     match vk {
-        0x1B if panel.section == super::controls::Section::Drop => {
+        0x1B if panel.section != super::controls::Section::Save => {
             panel.editing = None;
             return true;
         }
-        0x41 if ctrl && panel.section == super::controls::Section::Drop => {
+        0x41 if ctrl && panel.section != super::controls::Section::Save => {
             if let Some(e) = panel.editing.as_mut() {
                 e.select_all();
             }

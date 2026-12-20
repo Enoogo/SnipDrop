@@ -49,6 +49,10 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         return LRESULT(0);
     }
     match msg {
+        WM_KILLFOCUS => {
+            overlay.local_up_after_focus_loss();
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
         WM_LBUTTONDOWN => {
             let x = (lparam.0 & 0xFFFF) as u16 as i16 as i32;
             let y = ((lparam.0 >> 16) & 0xFFFF) as u16 as i16 as i32;
@@ -64,6 +68,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         WM_MOUSEMOVE => {
             let x = (lparam.0 & 0xFFFF) as u16 as i16 as i32;
             let y = ((lparam.0 >> 16) & 0xFFFF) as u16 as i16 as i32;
+            let (x, y) = overlay.precision_move(x, y);
             overlay.on_mouse_move(x, y);
             // 窗口吸附（CAP-6 / ADR 0037）：没有选区时高亮光标下的窗口矩形。
             // 只有候选真的变了才重绘；不做时间节流（迟滞 vs. 帧开销已在 ADR 里权衡）
@@ -82,7 +87,6 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             // 屏幕吸色（issue #255 / ADR 0055）：移动态下采样准心处颜色并重绘浮层。
             // 只有采样点 / 颜色 / 浮层矩形变了才重绘（同一像素内移动直接跳过）。
             overlay.on_picker_move(x, y);
-            // 首屏快捷键提示：鼠标压上去就隐藏（ADR 0057，无动画）
             LRESULT(0)
         }
         // 定时器全靠 wparam 区分用途（ID 唯一性由 `tests::timer_ids_are_unique` 守门）：
@@ -132,6 +136,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             if !overlay.on_font_list_wheel(ox, oy, delta)
                 && !overlay.over_color_panel(ox, oy)
                 && !overlay.over_line_menu(ox, oy)
+                && !overlay.precision_scroll(ox, oy, delta)
                 && !overlay.climb_snap(delta > 0)
             {
                 overlay.on_mouse_wheel(sx, sy, delta, ctrl_down());
@@ -203,6 +208,13 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             LRESULT(1)
         }
         // 键盘分发（含保存组合键与 Alt 组合）：见 `keydown`
+        WM_KEYDOWN
+            if !overlay.is_editing_text()
+                && lparam.0 & (1 << 30) != 0
+                && [overlay.local_keys.color_format_key, overlay.local_keys.exit_key].contains(&(wparam.0 as u32)) =>
+        {
+            LRESULT(0)
+        }
         WM_KEYDOWN => keydown::on_keydown(overlay, hwnd, wparam),
         WM_SYSKEYDOWN => keydown::on_syskeydown(overlay, hwnd, msg, wparam, lparam),
         // 文本字符（EDT-4）：普通字符经 TranslateMessage 转 WM_CHAR；IME 候选经组合消息
@@ -230,25 +242,37 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
             }
             LRESULT(0)
         }
-        WM_KEYUP => {
+        WM_SYSKEYUP | WM_KEYUP => {
             let vk = wparam.0 as u32;
             // 空格松开：光标回到按当前位置判定的形状
             if vk == 0x20 {
                 overlay.apply_cursor_now(hwnd);
             } else if vk == VK_SNAPSHOT.0 as u32 {
                 // PrintScreen 系统只派发松键消息、没有 WM_KEYDOWN（#67）
-                overlay.on_aux_key(vk);
+                if !overlay.local_down(vk) {
+                    overlay.on_aux_key(vk);
+                }
             }
-            // 取色态下 Shift 松开 = 切换色值格式（issue #255 / ADR 0055）。
-            // 放松键而不是按下：`WM_KEYDOWN` 对 Shift 会持续自动重复，按住不放会疯狂切。
             keydown::on_keyup(overlay, vk);
             LRESULT(0)
         }
         // 鼠标中键 / 侧键当热键（ADR 0019）：长截图键 / 贴选区 / 工具切换键绑到它们时直接生效
+        WM_MBUTTONUP | WM_XBUTTONUP => {
+            let down = if msg == WM_MBUTTONUP {
+                WM_MBUTTONDOWN
+            } else {
+                WM_XBUTTONDOWN
+            };
+            if let Some(vk) = crate::app::mouse::message_vk(down, wparam.0) {
+                overlay.local_up(vk);
+            }
+            LRESULT(1)
+        }
         WM_MBUTTONDOWN | WM_XBUTTONDOWN => {
             overlay.clear_cancel_arm();
             if !overlay.is_editing_text()
                 && let Some(vk) = crate::app::mouse::message_vk(msg, wparam.0)
+                && !overlay.local_down(vk)
             {
                 overlay.on_aux_key(vk);
             }

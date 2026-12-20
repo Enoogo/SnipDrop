@@ -27,14 +27,28 @@ impl Overlay {
         let mut rows = rows_for(
             self.fullscreen_key,
             self.last_area_key,
-            self.control_snap,
+            self.control_snap && self.window_snap && !self.precision.wheel_speed,
             self.recapture_key,
             self.recapture_modifiers,
         );
-        if self.color_picker {
-            rows.push(("Shift".into(), K::PickerHintFormat.text()));
-            rows.push(("C".into(), K::PickerHintCopy.text()));
+        let keys = &self.local_keys;
+        if self.precision.wheel_speed {
+            rows.push((
+                K::HintWheelKey.text().into(),
+                crate::i18n::SettingsKey::WheelSpeed.text(),
+            ));
         }
+        let mut add = |key, label| {
+            if key != 0 {
+                rows.push((key_name(key, 0), label))
+            }
+        };
+        add(keys.ratio_key, crate::i18n::SettingsKey::KeyRatio.text());
+        if self.color_picker {
+            add(keys.color_format_key, K::PickerHintFormat.text());
+            add(keys.color_copy_key, K::PickerHintCopy.text());
+        }
+        add(keys.exit_key, K::HintExit.text());
         rows
     }
 
@@ -123,7 +137,6 @@ fn rows_for(
         rows.push((key_name(recapture_key, recapture_modifiers), K::HintRecapture.text()));
     }
     // Esc 硬编码（与 `cancel_hint` 同一口径：它不进设置面板键帽表）
-    rows.push((key_name(0x1B, 0), K::HintExit.text()));
     rows
 }
 
@@ -142,7 +155,7 @@ mod tests {
         let keys: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
         // 全屏 F / 上次区域 R / 滚轮 / 再次截图 Shift+F1/ 退出 Esc
         let wheel = K::HintWheelKey.text();
-        assert_eq!(keys, vec!["F", "R", wheel, "Shift+F1", "Esc"], "{keys:?}");
+        assert_eq!(keys, vec!["F", "R", wheel, "Shift+F1"], "{keys:?}");
     }
 
     /// 未绑定的键整行不列（ADR 0057 §1）：用户把「全屏」/「上次区域」/「再次截图」清空后，
@@ -157,7 +170,7 @@ mod tests {
             0,
         );
         let keys: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
-        assert_eq!(keys, vec![K::HintWheelKey.text(), "Esc"], "{keys:?}");
+        assert_eq!(keys, vec![K::HintWheelKey.text()], "{keys:?}");
     }
 
     /// 控件级捕捉关掉后滚轮就真的是滚轮（ADR 0039）：滚轮那行不能还挂着。

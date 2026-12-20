@@ -58,13 +58,15 @@ pub enum Hint {
     Failed,
     /// 连续失败且画面一直在变：多半是目标窗口半透明（背景不透明度 < 100%），抓到的帧不可比。
     Transparent,
+    StorageError,
 }
 
 /// 长截图会话状态。
 pub struct Session {
     w: u32,
     h: u32,
-    canvas: Canvas,
+    pub(super) canvas: Canvas,
+    storage_error: bool,
     /// 帧源（真实屏幕或测试模拟）。
     source: Box<dyn Source>,
     /// 是否已采集首帧（不能用 canvas.height()==0 判断：seed 只缓冲、高度仍为 0）。
@@ -85,12 +87,13 @@ impl Session {
 
     /// 用指定帧源构造（测试注入模拟页面）。
     pub fn with_source(source: Box<dyn Source>, w: u32, h: u32, max_height: u32) -> Result<Self, String> {
-        if w == 0 || h == 0 {
+        if w == 0 || h == 0 || w > super::PNG_MAX || h > super::PNG_MAX {
             return Err(crate::i18n::LongshotKey::ErrorViewport.text().into());
         }
         Ok(Self {
             w,
             h,
+            storage_error: false,
             canvas: Canvas::new(w, Params::default(), max_height),
             source,
             seeded: false,
@@ -166,6 +169,10 @@ impl Session {
                     // 失败时引擎不推进参考帧，向回滚一点就能重新接上（提示由 `hint` 给）。
                     super::debug::log("failed: locate mismatch");
                 }
+                Step::StorageError => {
+                    self.finished = true;
+                    self.storage_error = true;
+                }
                 Step::Limit => self.finished = true,
             },
             Err(_) => self.cancelled = true,
@@ -192,6 +199,8 @@ impl Session {
     pub fn hint(&self) -> Hint {
         if self.cancelled {
             Hint::Cancelled
+        } else if self.storage_error {
+            Hint::StorageError
         } else if self.finished {
             Hint::Finished
         } else if self.fail_run >= FAIL_HINT {
@@ -214,6 +223,11 @@ impl Session {
     }
 
     /// 导出拼接结果；失败返回错误文本。
+    pub fn take_canvas(&mut self) -> Option<Canvas> {
+        (self.height() > 0)
+            .then(|| std::mem::replace(&mut self.canvas, Canvas::new(self.w, Params::default(), super::PNG_MAX)))
+    }
+    #[cfg(test)]
     pub fn result(&self) -> Result<tiny_skia::Pixmap, String> {
         if self.canvas.height() == 0 {
             return Err("Canvas is empty".into());
@@ -234,8 +248,8 @@ mod tests {
 
     #[test]
     fn max_height_constant_sane() {
-        // 高度上限已从配置传入（LNG-7），此处保留常量合理性断言。
-        assert!(crate::settings::Config::default().longshot_max_height > 0);
+        // LNG-7 使用 PNG 单边上限。
+        assert_eq!(crate::longshot::PNG_MAX, 2_147_483_647);
     }
 
     /// 模拟一个可滚动长页面：拥有超过一屏的内容，每次抓帧前画面已按 STEP 像素下移
@@ -291,6 +305,21 @@ mod tests {
 
     /// 手动模式端到端：逐拍滚动拼完整页，断言结果与原始长页面一致。
     /// 这是长截图核心链路的回归保护。
+    #[test]
+    fn manual_scroll_continues_after_thirty_thousand() {
+        let (w, h, total, step) = (64, 100, 35100, 40);
+        let page = FakePage::new(w, h, total, step);
+        let mut s = Session::with_source(Box::new(page), w, h, super::super::PNG_MAX).unwrap();
+        for _ in 0..((total - h) / step + 3) {
+            s.tick();
+            assert!(!s.cancelled && !s.finished);
+        }
+        assert_eq!(s.height(), total);
+        assert!(s.thumbnail(90, 500).is_some());
+        s.undo();
+        assert_eq!(s.height(), total - step);
+    }
+
     #[test]
     fn manual_scroll_stitches_full_page() {
         let (w, h) = (64u32, 50u32);

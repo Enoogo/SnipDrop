@@ -4,7 +4,9 @@
 //! 分工：本文件根结构 `Config` 与默认值，`types` 配置枚举与保存偏好，
 
 mod drop_config;
+mod menu;
 pub use drop_config::{Corner, DropConfig};
+pub use menu::{MenuAction, MenuConfig};
 pub mod hotkey;
 mod load;
 pub mod panel;
@@ -47,7 +49,7 @@ pub struct Config {
     /// 控件级捕捉（CAP-6 二级，ADR 0039，默认开）：在整窗吸附上再下钻到 UIA 子控件，滚轮上下爬层级。
     /// UIA 不可用 / 目标无响应的窗口会自动降级到整窗，不报错也不卡。
     pub control_snap: bool,
-    /// 首屏快捷键提示（ADR 0057，issue #271，默认开）：没有选区时在屏幕左侧列出
+    /// 首屏快捷键提示（ADR 0067，默认关）：没有选区时在屏幕左侧列出
     /// 全屏 / 上次区域 / 退出，鼠标靠近时让位到另一个角。纯视觉偏好，关掉不影响任何按键。
     pub key_hints: bool,
     /// 屏幕吸色（issue #255 / ADR 0055，issue #281 加开关，默认开）：没有选区时在光标旁
@@ -55,6 +57,11 @@ pub struct Config {
     pub color_picker: bool,
     /// 贴图 1px 蓝色边框（M2b，默认开）。
     pub pin_border: bool,
+    pub pin_color: [u8; 3],
+    pub pin_width: u8,
+    pub pin_capturable: bool,
+    pub wheel_speed: bool,
+    pub menu: MenuConfig,
     /// 覆盖层界面缩放（CAP-5，默认自动）：4K@100% 这类高密度屏需要手动放大。
     pub ui_scale: UiScale,
     /// 工具栏 2 个纯色块的颜色（EDT-7 / EDT-19）：双击色块取色改写，缺省为红 / 橙黄。
@@ -84,8 +91,6 @@ pub struct Config {
     pub last_save_ext: Option<String>,
     /// 上次保存的目录（OUT-2，运行时记忆）：保存对话框下次的初始位置。
     pub last_save_dir: Option<String>,
-    /// 长截图拼接高度上限（像素，LNG-7，默认 30000）。
-    pub longshot_max_height: u32,
 }
 
 impl Default for Config {
@@ -101,9 +106,14 @@ impl Default for Config {
             double_click_action: DoubleClickAction::Copy,
             window_snap: true,
             control_snap: true,
-            key_hints: true,
+            key_hints: false,
             color_picker: true,
             pin_border: true,
+            pin_color: [30, 144, 255],
+            pin_width: 1,
+            pin_capturable: true,
+            wheel_speed: false,
+            menu: MenuConfig::default(),
             ui_scale: UiScale::Auto,
             swatch_colors: crate::editor::DEFAULT_COLORS,
             color_index: 0,
@@ -117,7 +127,6 @@ impl Default for Config {
             drop: DropConfig::default(),
             last_save_ext: None,
             last_save_dir: None,
-            longshot_max_height: 30000,
         }
     }
 }

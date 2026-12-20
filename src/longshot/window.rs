@@ -126,7 +126,7 @@ impl Win {
 /// 执行窗口结果：拼接图 + 用户另存为选定的路径。
 pub struct Outcome {
     /// 拼接结果。
-    pub pixmap: tiny_skia::Pixmap,
+    pub canvas: super::engine::Canvas,
     /// 用户通过「另存为」选定的路径；`None` 时由调用方自动保存到默认目录。
     pub save_as: Option<std::path::PathBuf>,
 }
@@ -255,8 +255,8 @@ pub fn run(
 
         // 局部持有 Box 指针，不重新查询窗口 userdata（销毁后不可靠，见 app 模块教训）。
         let result = if !(*raw).session.cancelled {
-            (*raw).session.result().ok().map(|pixmap| Outcome {
-                pixmap,
+            (*raw).session.take_canvas().map(|canvas| Outcome {
+                canvas,
                 save_as: (*raw).save_as.take(),
             })
         } else {

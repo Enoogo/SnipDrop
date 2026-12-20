@@ -4,6 +4,9 @@
 pub(in crate::i18n) fn longshot(k: crate::i18n::LongshotKey) -> &'static str {
     use crate::i18n::LongshotKey::*;
     match k {
+        StorageError => "临时文件写入失败，请保存已拼接部分",
+        UsePng => "此尺寸请使用 PNG 格式保存。",
+        LargeSaved => "长图已保存。图片过大，已跳过剪贴板。\n{path}",
         BarIdle => "滚轮滚动 · Enter 完成 · Ctrl+S 另存为",
         BarTipUndo => "撤销",
         BarTipSaveAs => "另存为",

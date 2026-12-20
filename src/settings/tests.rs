@@ -289,7 +289,7 @@ fn picker_format_defaults_and_roundtrip() {
 #[test]
 fn key_hints_defaults_and_roundtrip() {
     let old: Config = toml::from_str("[hotkey]\nscreenshot_key = 0x70\n").unwrap();
-    assert!(old.key_hints, "旧配置应默认开启首屏快捷键提示");
+    assert!(!old.key_hints, "首屏快捷键提示默认关闭");
 
     let cfg = Config {
         key_hints: false,

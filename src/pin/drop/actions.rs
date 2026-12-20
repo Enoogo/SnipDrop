@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! OUT-5 · 缩略图菜单、滚轮与拖放修饰键
 use super::{CONFIG, WINDOWS, reflow, reflow_after};
-use crate::{
-    app::popmenu,
-    i18n::SettingsKey as K,
-    settings::{Config, hotkey::*},
-};
+use crate::settings::{Config, hotkey::*};
 use std::cell::Cell;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
@@ -16,6 +12,8 @@ thread_local! {
 pub(crate) fn preferences(cfg: &Config) {
     COPY.set((cfg.hotkey.copy_drop_key, cfg.hotkey.copy_drop_modifiers));
     crate::theme::set_menu_theme(cfg);
+    super::super::menu::MENU.with_borrow_mut(|m| *m = cfg.menu.clone());
+    super::super::border::configure(cfg);
 }
 pub(super) fn copy_held() -> bool {
     let (key, mods) = COPY.get();
@@ -29,40 +27,19 @@ pub(super) fn copy_held() -> bool {
 }
 
 pub(super) fn menu(hwnd: HWND) {
-    let d = CONFIG.get();
-    if !d.click_menu || !live(hwnd) {
-        return;
-    }
-    let mut items = Vec::new();
-    if d.menu_arrange {
-        items.push(popmenu::Item {
-            id: 41101,
-            text: K::DropArrange.text(),
-            separator_before: false,
-        });
-    }
-    if d.menu_edit {
-        items.push(popmenu::Item {
-            id: 41102,
-            text: K::DropMenuEdit.text(),
-            separator_before: false,
-        });
-    }
-    if items.is_empty() {
+    if !live(hwnd) {
         return;
     }
     super::close::hover(hwnd, false);
-    let image = WINDOWS.with_borrow(|list| list.iter().find(|(id, _)| *id == hwnd).map(|(_, p)| p.placed));
-    match popmenu::popup_avoiding(hwnd, items, crate::theme::menu_theme(), image) {
-        Some(41101) => arrange(),
-        Some(41102) if live(hwnd) => super::super::request_edit(hwnd),
-        _ => {}
+    if let Some(rect) = WINDOWS.with_borrow(|v| v.iter().find(|(id, _)| *id == hwnd).map(|(_, p)| p.placed)) {
+        super::super::menu::show(hwnd, rect, true);
     }
 }
+
 fn live(hwnd: HWND) -> bool {
     WINDOWS.with_borrow(|list| list.iter().any(|(id, p)| *id == hwnd && p.closing.is_none()))
 }
-pub(super) fn arrange() {
+pub(in crate::pin) fn arrange() {
     // 列表只按截图完成顺序追加，置顶、移动、删除都不改变其余项的相对次序。
     WINDOWS.with_borrow_mut(|list| {
         for (_, p) in list {

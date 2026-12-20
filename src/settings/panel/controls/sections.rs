@@ -35,13 +35,6 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
-            push(
-                RowId::ConfirmCancel,
-                RowKind::Toggle,
-                K::GeneralConfirmCancel.text(),
-                &mut y,
-                items,
-            );
             // 界面语言（I18N-1 / ADR 0047）：一行真下拉，选项 = 跟随系统 + 两种语言。
             push(RowId::Lang, RowKind::Select, K::GeneralLanguage.text(), &mut y, items);
             push(
@@ -69,6 +62,7 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
+            push(RowId::WheelMode, RowKind::Select, K::WheelMode.text(), &mut y, items);
             // 控件级捕捉（ADR 0039）：依赖窗口吸附；关掉后层级止于整窗
             push(
                 RowId::ControlSnap,
@@ -77,6 +71,9 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
+            if let Some(Item::Row(row)) = items.last_mut() {
+                row.label_pad += (16. * s) as i32;
+            }
             // 首屏快捷键提示（ADR 0057，issue #271）：纯视觉偏好，关掉不影响任何按键
             push(
                 RowId::KeyHints,
@@ -94,6 +91,13 @@ pub(super) fn section_rows(
                 &mut y,
                 items,
             );
+            push(
+                RowId::ConfirmCancel,
+                RowKind::Toggle,
+                K::GeneralConfirmCancel.text(),
+                &mut y,
+                items,
+            );
             // 长截图日志（SYS-9 / ADR 0046，issue #200）：日志**常开**，不设开关——
             // “先让用户去开个开关”只是把「不会设环境变量」换成「没开开关」，问题照旧。
             // 这里只给「把文件取出来」的入口；标签兼写隐私边界（不含密码 / 可删）。
@@ -105,6 +109,7 @@ pub(super) fn section_rows(
                 items,
             );
         }
+        Section::Menu => super::toolbar_layout::menu_rows(s, &Default::default(), items),
         Section::Toolbar => super::toolbar_layout::toolbar_rows(s, &Default::default(), 0, items),
         Section::Hotkeys => hotkey_rows(y0, s, group, bar, items),
         Section::Save => save_rows(y, s, items),
@@ -112,6 +117,18 @@ pub(super) fn section_rows(
         Section::Appearance => {
             push(RowId::Theme, RowKind::Select, K::ThemeLabel.text(), &mut y, items);
             push(RowId::UiScale, RowKind::Select, K::ScaleLabel.text(), &mut y, items);
+            y = (302. * s) as i32;
+            push(RowId::PinFrame, RowKind::Toggle, K::PinFrame.text(), &mut y, items);
+            for (id, key) in [(RowId::PinColor, K::PinColor), (RowId::PinWidth, K::PinWidth)] {
+                let mut r = mk_row(id, RowKind::TextInput, key.text(), y, s);
+                r.label_pad += (16. * s) as i32;
+                r.control.w = (132. * s) as i32;
+                r.control.x = r.rect.x + r.rect.w - r.control.w;
+                r.control.h = (34. * s) as i32;
+                r.control.y += (r.rect.h - r.control.h) / 2;
+                items.push(Item::Row(r));
+                y += (ROW_H as f32 * s) as i32;
+            }
         }
         Section::Drop => super::super::drop_page::rows(y0, s, items),
     }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 贴图缩放与像素变换（PIN-3）：draw_pixmap 双线性重采样、透明度合成、BGRA 预乘导出。
+//! 贴图缩放与像素变换（PIN-3）：draw_pixmap 最近邻重采样、透明度合成、BGRA 预乘导出。
 //! 全部纯函数，无窗口交互，便于单测。
 
-use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
+use tiny_skia::Pixmap;
 
 /// 把原始像素图缩放到目标尺寸。
 /// 缩小（dw<=sw 且 dh<=sh）用整数区域平均：无混叠、纯整型快（性能优化，M2b 审查后整改）；
-/// 放大用双线性插值。源/目标均为 premultiplied 语义（tiny-skia 内部约定）。
+/// 放大用最近邻。源/目标均为 premultiplied 语义（tiny-skia 内部约定）。
 pub(crate) fn resample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
     if w == src.width() && h == src.height() {
         return Some(src.clone());
@@ -14,39 +14,26 @@ pub(crate) fn resample(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
     if w <= src.width() && h <= src.height() {
         resample_box(src, w, h)
     } else {
-        resample_bilinear(src, w, h)
+        resample_nearest(src, w, h)
     }
 }
 
-/// 最近邻放大（滚动预览用，极快）：定点整数映射，无插值；静止后由双线性精修（zoom.rs）。
+/// 最近邻放大（滚动预览用，极快）：定点整数映射，无插值。
 pub(super) fn resample_nearest(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
     let (sw, sh) = (src.width() as usize, src.height() as usize);
     let (dw, dh) = (w as usize, h as usize);
     let src_data = src.data();
     let mut out = vec![0u8; dw * dh * 4];
+    let xs: Vec<_> = (0..dw).map(|x| x * sw / dw).collect();
     for y in 0..dh {
         let sy = (y as u64 * sh as u64 / dh as u64) as usize;
         let src_row = &src_data[sy * sw * 4..(sy + 1) * sw * 4];
         let dst = &mut out[y * dw * 4..(y + 1) * dw * 4];
-        for x in 0..dw {
-            let sx = (x as u64 * sw as u64 / dw as u64) as usize;
+        for (x, &sx) in xs.iter().enumerate() {
             dst[x * 4..x * 4 + 4].copy_from_slice(&src_row[sx * 4..sx * 4 + 4]);
         }
     }
     Pixmap::from_vec(out, tiny_skia::IntSize::from_wh(w, h)?)
-}
-
-/// 双线性插值缩放（tiny-skia draw_pixmap）。
-fn resample_bilinear(src: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
-    let mut out = Pixmap::new(w, h)?;
-    out.fill(tiny_skia::Color::TRANSPARENT);
-    let paint = PixmapPaint {
-        quality: FilterQuality::Bilinear,
-        ..Default::default()
-    };
-    let tr = Transform::from_scale(w as f32 / src.width() as f32, h as f32 / src.height() as f32);
-    out.draw_pixmap(0, 0, src.as_ref(), &paint, tr, None);
-    Some(out)
 }
 
 /// 整数区域平均降采样：先水平再垂直，两遍各 O(源+目标)；每输出像素 = 源区域均值。
@@ -80,7 +67,7 @@ fn resample_box(src: &Pixmap, dw_u: u32, dh_u: u32) -> Option<Pixmap> {
 
 /// 单轴 box 平均：把 n 个交错 RGBA 像素平均为 m 个（m <= n）。
 fn box_axis(src: &[u8], n: usize, m: usize, dst: &mut [u8]) {
-    debug_assert!(m <= n, "放大请走双线性路径");
+    debug_assert!(m <= n, "放大请走最近邻路径");
     let mut s = 0usize;
     for d in 0..m {
         let mut e = (((d + 1) as u64 * n as u64) / m as u64) as usize;
@@ -102,21 +89,20 @@ fn box_axis(src: &[u8], n: usize, m: usize, dst: &mut [u8]) {
 /// 导出 UpdateLayeredWindow 需要的 BGRA premultiplied 像素：
 /// straight RGBA → 每通道预乘（×a/255）→ 乘窗口透明度 alpha 系数 → BGRA。
 /// 透明度在 premultiplied 域乘法，RGB 自动按比例收缩，无黑边。
-pub(super) fn to_bgra_premul(pixmap: &Pixmap, alpha: u8) -> Vec<u8> {
-    let a = alpha as u16;
-    let mut out = Vec::with_capacity(pixmap.data().len());
-    for px in pixmap.data().chunks_exact(4) {
-        let r = px[0] as u16; // 理论上是 premultiplied，这里先乘透明度系数
-        let g = px[1] as u16;
-        let b = px[2] as u16;
-        let pa = px[3] as u16;
-        let ka = a * pa / 255; // 合成后的真实 alpha
-        out.push((b * ka / 255) as u8);
-        out.push((g * ka / 255) as u8);
-        out.push((r * ka / 255) as u8);
-        out.push(ka as u8);
+pub(super) fn write_bgra(pixmap: &Pixmap, alpha: u8, out: &mut [u8]) {
+    let pixels = pixmap.data().as_chunks::<4>().0;
+    let dst = out.as_chunks_mut::<4>().0;
+    debug_assert_eq!(pixels.len(), dst.len());
+    if alpha == 255 {
+        for (d, &[r, g, b, a]) in dst.iter_mut().zip(pixels) {
+            *d = [b, g, r, a];
+        }
+    } else {
+        let fade = |c: u8| (u16::from(c) * u16::from(alpha) / 255) as u8;
+        for (d, &[r, g, b, a]) in dst.iter_mut().zip(pixels) {
+            *d = [fade(b), fade(g), fade(r), fade(a)];
+        }
     }
-    out
 }
 
 /// straight RGBA → premultiplied RGBA（贴图入库时调用，抵消失真来源）。
@@ -167,6 +153,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn enlarged_pixels_do_not_blend() {
+        let pm = Pixmap::from_vec(
+            vec![0, 0, 0, 255, 255, 255, 255, 255],
+            tiny_skia::IntSize::from_wh(2, 1).unwrap(),
+        )
+        .unwrap();
+        let large = resample(&pm, 8, 4).unwrap();
+        for row in large.data().chunks_exact(32) {
+            for (i, p) in row.chunks_exact(4).enumerate() {
+                assert_eq!(p, if i < 4 { &[0, 0, 0, 255] } else { &[255; 4] })
+            }
+        }
+    }
+    #[test]
     fn resample_identity_returns_clone() {
         let p = Pixmap::new(10, 8).unwrap();
         let s = resample(&p, 10, 8).unwrap();
@@ -190,7 +190,8 @@ mod tests {
     fn bgra_premul_opaque_unchanged() {
         let mut p = Pixmap::new(1, 1).unwrap();
         p.fill(tiny_skia::Color::from_rgba8(1, 2, 3, 255));
-        let out = to_bgra_premul(&p, 255);
+        let mut out = [0; 4];
+        write_bgra(&p, 255, &mut out);
         assert_eq!(out, [3, 2, 1, 255]);
     }
 
@@ -198,7 +199,8 @@ mod tests {
     fn bgra_premul_window_alpha_scales() {
         let mut p = Pixmap::new(1, 1).unwrap();
         p.fill(tiny_skia::Color::from_rgba8(200, 100, 0, 255));
-        let out = to_bgra_premul(&p, 128);
+        let mut out = [0; 4];
+        write_bgra(&p, 128, &mut out);
         // alpha=128：R 通道 200*128/255≈100，B=0 保持 0
         assert_eq!(out[0], 0);
         assert_eq!(out[1], 50); // 100*128/255 ≈ 50

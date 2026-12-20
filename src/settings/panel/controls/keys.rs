@@ -12,7 +12,6 @@ pub use crate::settings::hotkey::{MOD_ALT_BIT, MOD_CTRL_BIT, MOD_SHIFT_BIT, MOD_
 /// 逐项行为全部来自 `KEY_ROWS`（与布局、写回、清空同一张表），不另写平行 match。
 pub fn conflict_for(cfg: &crate::settings::Config, id: RowId, vk: u32, mods: u32) -> Option<&'static str> {
     // 被检查项自身的旧值：跳过，否则「改成原来的键」会被自己拦下
-    let self_pair = spec(id).map_or((u32::MAX, u32::MAX), |s| s.current(cfg));
     // **目标是哪一类行**决定这次捕获最终会写成什么：`Plain` 行的 `set` 会丢掉修饰键，
     // 所以必须按裸虚拟键去比——否则「按住 Ctrl 捕获工具键」会绕过冲突检测，
     // 写回后得到一个与别的 Plain 行（或全局热键）静默重名的裸键。
@@ -23,7 +22,12 @@ pub fn conflict_for(cfg: &crate::settings::Config, id: RowId, vk: u32, mods: u32
     };
     for row in &KEY_ROWS {
         let (kv, km) = row.current(cfg);
-        if (kv, km) == self_pair {
+        if row.id == id
+            || matches!(
+                (row.id, id),
+                (RowId::HotkeyRatio, RowId::HotkeyColorFormat) | (RowId::HotkeyColorFormat, RowId::HotkeyRatio)
+            )
+        {
             continue; // 自身旧值
         }
         if kv == crate::settings::UNBOUND {

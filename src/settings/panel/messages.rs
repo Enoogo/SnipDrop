@@ -78,9 +78,22 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         // PrintScreen（VK_SNAPSHOT）系统只派发松键消息、不派发按下消息，
         // 只监听 WM_KEYDOWN 会导致「点键帽后按 PrtScn 无反应」（#67）
         WM_SYSKEYUP | WM_KEYUP
-            if matches!(wparam.0, 0x10..=0x12) && panel.capturing == Some(controls::RowId::HotkeyCopyDrop) =>
+            if matches!(wparam.0, 0x10..=0x12)
+                && matches!(
+                    panel.capturing,
+                    Some(
+                        controls::RowId::HotkeyCopyDrop
+                            | controls::RowId::HotkeyRatio
+                            | controls::RowId::HotkeyColorFormat
+                            | controls::RowId::HotkeyColorCopy
+                            | controls::RowId::HotkeyExit
+                    )
+                ) =>
         {
-            if let Some(key) = controls::spec(controls::RowId::HotkeyCopyDrop) {
+            if let Some(id) = panel.capturing
+                && let Some(key) = controls::spec(id)
+                && controls::conflict_for(&panel.config, id, wparam.0 as u32, 0).is_none()
+            {
                 key.apply(&mut panel.config, wparam.0 as u32, 0);
                 panel.end_capture();
                 panel.config_dirty = true;

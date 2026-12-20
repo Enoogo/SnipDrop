@@ -76,6 +76,9 @@ fn drop_capture_and_edited_save() {
     .unwrap();
     help.hwnd = hwnd;
     help.prime_hints();
+    assert!(help.hints.rect.is_none());
+    help.key_hints = true;
+    help.prime_hints();
     let icon = help.hints.rect.unwrap();
     assert!(!help.click_help(300, 110));
     assert!(help.click_help(icon.x + 4, icon.y + 4));
@@ -89,6 +92,17 @@ fn drop_capture_and_edited_save() {
     let mut instant = overlay(&cfg, hwnd);
     assert!(instant.bar.is_none());
     finish(&mut instant, instance);
+    let first = drop::visible_for_test()[0].0;
+    assert!(drop::sliding_for_test(first));
+    assert_eq!(
+        rect(first),
+        RECT {
+            left: 100,
+            top: 100,
+            right: 500,
+            bottom: 300
+        }
+    );
     cfg.drop.edit = true;
     cfg.drop.percent = 50.;
     let mut edit = overlay(&cfg, hwnd);
@@ -102,6 +116,20 @@ fn drop_capture_and_edited_save() {
     finish(&mut edit, instance);
     let visible = drop::visible_for_test();
     assert_eq!(visible.len(), 2);
+    // 泵入场计时器，确认终帧回到排版尺寸且静止后没有残留动画。
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    for (id, _) in &visible {
+        let mut msg = MSG::default();
+        while drop::sliding_for_test(*id) {
+            assert!(std::time::Instant::now() < deadline);
+            unsafe {
+                if PeekMessageW(&mut msg, Some(*id), WM_TIMER, WM_TIMER, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&msg);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
     let a = rect(visible[0].0);
     let b = rect(visible[1].0);
     let work = crate::app::work_area_at(0, 0);
@@ -129,6 +157,49 @@ fn drop_capture_and_edited_save() {
         std::fs::remove_file(file).unwrap();
     }
     std::fs::remove_dir(dir).unwrap();
+    unsafe {
+        DestroyWindow(hwnd).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "uses hidden capture surfaces and synthetic key events"]
+fn drop_aspect_lock_and_tap_are_distinct() {
+    let instance = unsafe { GetModuleHandleW(None) }.unwrap().into();
+    let hwnd = Overlay::create_window(instance).unwrap();
+    let mut cfg = Config::default();
+    cfg.drop.enabled = false;
+    cfg.window_snap = false;
+    cfg.hotkey.ratio_key = 0x51;
+    cfg.hotkey.color_format_key = 0x51;
+    let mut overlay = Overlay::new(
+        crate::capture::CapturedScreen {
+            width: 640,
+            height: 480,
+            origin_x: 0,
+            origin_y: 0,
+            rgba: vec![255; 640 * 480 * 4],
+        },
+        crate::app::capture_options(&cfg),
+    )
+    .unwrap();
+    overlay.hwnd = hwnd;
+    assert!(overlay.local_down(0x51));
+    assert!(overlay.precision.tap);
+    overlay.on_lbutton_down(40, 40);
+    assert!(!overlay.precision.tap);
+    overlay.on_mouse_move(140, 90);
+    assert_eq!(overlay.selection.unwrap().h, 100);
+    overlay.local_up(0x51);
+    overlay.on_mouse_move(140, 90);
+    assert_eq!(overlay.selection.unwrap().h, 50);
+    assert!(overlay.local_down(0x51));
+    overlay.on_mouse_move(240, 112);
+    let r = overlay.selection.unwrap();
+    assert_eq!((r.w, r.h), (200, 100));
+    overlay.local_up(0x51);
+    overlay.on_mouse_move(240, 112);
+    assert_eq!(overlay.selection.unwrap().h, 72);
     unsafe {
         DestroyWindow(hwnd).unwrap();
     }

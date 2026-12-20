@@ -27,7 +27,7 @@ pub const NAV_H: i32 = 64;
 /// 右侧内容区顶部节标题高度。
 pub const CONTENT_HEADER_H: i32 = 64;
 /// 内容行高度。
-pub const ROW_H: i32 = 48;
+pub const ROW_H: i32 = 45;
 /// 快捷键页两列之间的距离。
 pub const GRID_GAP: i32 = 8;
 /// 单元格内容的水平内边距（多列排布：单元格比整行窄，内边距略小）。
@@ -63,6 +63,7 @@ pub enum Section {
     General,
     /// 工具栏可见性（EDT-16，issue #143）：逐元素显隐 + 组头全显 / 全隐。
     Toolbar,
+    Menu,
     Hotkeys,
     Save,
     Appearance,
@@ -71,9 +72,10 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 7] = [
+    pub const ALL: [Section; 8] = [
         Section::General,
         Section::Toolbar,
+        Section::Menu,
         Section::Hotkeys,
         Section::Save,
         Section::Appearance,
@@ -84,6 +86,7 @@ impl Section {
     pub fn title(self) -> &'static str {
         match self {
             Section::General => K::NavGeneral.text(),
+            Section::Menu => K::NavMenu.text(),
             Section::Toolbar => K::NavToolbar.text(),
             Section::Hotkeys => K::NavHotkeys.text(),
             Section::Save => K::NavSave.text(),
@@ -162,9 +165,20 @@ pub enum RowId {
     /// 界面缩放（CAP-5）：自动（按显示器 DPI + 分辨率）。
     UiScale,
     DropWheel,
-    DropMenu,
-    DropArrange,
-    DropMenuEdit,
+    Menu(crate::settings::MenuAction),
+    DropTimeout,
+    DropCapture,
+    PinCapture,
+    DropSlide,
+    PinFrame,
+    PinColor,
+    PinWidth,
+    WheelMode,
+    HotkeyDropToggle,
+    HotkeyRatio,
+    HotkeyColorFormat,
+    HotkeyColorCopy,
+    HotkeyExit,
     DropEnabled,
     DropEdit,
     DropMinEdge,
@@ -463,14 +477,15 @@ mod tests {
             let expected = match sec {
                 Section::General => vec![
                     RowId::Autostart,
-                    RowId::ConfirmCancel,
                     RowId::Lang,
                     RowId::PinLocation,
                     RowId::DoubleClick,
                     RowId::WindowSnap,
+                    RowId::WheelMode,
                     RowId::ControlSnap,
                     RowId::KeyHints,
                     RowId::ColorPicker,
+                    RowId::ConfirmCancel,
                     RowId::OpenLogFolder,
                 ],
                 Section::Hotkeys => {
@@ -490,18 +505,24 @@ mod tests {
                     RowId::SaveOpenFolder,
                     RowId::VarHelp,
                 ],
-                Section::Appearance => vec![RowId::Theme, RowId::UiScale],
+                Section::Appearance => vec![
+                    RowId::Theme,
+                    RowId::UiScale,
+                    RowId::PinFrame,
+                    RowId::PinColor,
+                    RowId::PinWidth,
+                ],
                 Section::About => vec![],
                 Section::Drop => vec![
                     RowId::DropEnabled,
                     RowId::DropEdit,
-                    RowId::DropKeep,
                     RowId::DropScale,
                     RowId::DropMinEdge,
                     RowId::DropEnlarge,
                     RowId::DropEnlargeEdge,
                     RowId::DropShadow,
                     RowId::DropAnimate,
+                    RowId::DropSlide,
                     RowId::DropRounded,
                     RowId::DropRadius,
                     RowId::DropCorner,
@@ -510,11 +531,16 @@ mod tests {
                     RowId::DropRepulsion,
                     RowId::DropSpeed,
                     RowId::DropSlowTime,
-                    RowId::DropWheel,
-                    RowId::DropMenu,
-                    RowId::DropArrange,
-                    RowId::DropMenuEdit,
+                    RowId::DropTimeout,
+                    RowId::DropKeep,
+                    RowId::DropCapture,
+                    RowId::PinCapture,
                 ],
+                Section::Menu => crate::settings::MenuAction::ALL
+                    .into_iter()
+                    .map(RowId::Menu)
+                    .chain([RowId::DropWheel])
+                    .collect(),
                 Section::Toolbar => {
                     // 组头 + 组内每个元素各一行（顺序即界面顺序，EDT-16）
                     let mut rows = Vec::new();

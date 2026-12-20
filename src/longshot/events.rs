@@ -56,7 +56,13 @@ fn save_as(win: &mut Win, hwnd: HWND) {
     }
     win.session.finished = true;
     // 预填文件名按设置里的命名模板；格式用上次保存的（首次为 PNG）
-    let ext = win.save.last_ext.as_deref().unwrap_or("png").to_string();
+    let large = win.session.height().max(win.session.canvas.w) > 16383;
+    let ext = if large {
+        "png"
+    } else {
+        win.save.last_ext.as_deref().unwrap_or("png")
+    }
+    .to_string();
     let name = format!("{}.{ext}", crate::output::base_name(win.save.name_style));
     // 初始目录：上次保存过的目录优先，否则默认截图目录；不存在时交给系统
     let dir = win
@@ -70,6 +76,16 @@ fn save_as(win: &mut Win, hwnd: HWND) {
     match crate::app::filedlg::pick_save_file(hwnd, dir.as_deref(), &name, &ext) {
         Some(path) => {
             // 记住本次格式与目录：下次对话框默认选中/定位（OUT-2）
+            let suffix = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let max = win.session.height().max(win.session.canvas.w);
+            if !super::export::supported(&suffix, max) {
+                crate::app::message_box(Some(hwnd), crate::i18n::LongshotKey::UsePng.text(), MB_OK);
+                return;
+            }
             if let Some(e) = path.extension().and_then(|e| e.to_str()) {
                 crate::output::recent::last_save_ext_store(e);
             }

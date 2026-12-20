@@ -37,13 +37,15 @@ pub(super) fn create(instance: HINSTANCE) -> Result<HWND> {
             None,
         )?;
         // 连续截图时尽量避免把前一张的缩略图再截进去。
-        let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        super::super::border::capture(hwnd, super::CONFIG.get().capturable);
         Ok(hwnd)
     }
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_TIMER if wp.0 == super::slide::TIMER => super::slide::tick(hwnd),
+        WM_NCHITTEST if super::slide::active(hwnd) => return LRESULT(HTTRANSPARENT as isize),
         WM_TIMER if wp.0 == close::TIMER => close::tick(hwnd),
         WM_MOUSEWHEEL if !motion::active(hwnd) && !close::closing(hwnd) => {
             super::actions::wheel(hwnd, (wp.0 >> 16) as i16, lp)
@@ -78,9 +80,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_CAPTURECHANGED => close::cancel_press(hwnd),
         WM_MOUSEMOVE => close::hover(hwnd, true),
         WM_MOUSELEAVE => close::hover(hwnd, false),
-        WM_RBUTTONUP if !motion::active(hwnd) => close::request(hwnd),
+        WM_RBUTTONUP if !motion::active(hwnd) => super::actions::menu(hwnd),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => super::reflow(),
         WM_DESTROY => {
+            super::slide::cancel(hwnd);
             let removed = WINDOWS.with_borrow_mut(|list| {
                 let n = list.len();
                 list.retain(|(id, _)| *id != hwnd);

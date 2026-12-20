@@ -7,11 +7,9 @@
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::Ime::ImmGetVirtualKey;
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 use windows::Win32::UI::WindowsAndMessaging::DefWindowProcW;
 
 use super::super::Overlay;
-use super::super::cancel_hint;
 use super::savekeys;
 use super::{ctrl_down, shift_down};
 
@@ -44,14 +42,10 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
         wparam.0 as u32
     };
     // 除 Esc 外的按键都解除取消待命（Esc 本身走下面的取消分支）
-    if vk != 0x1B {
+    if vk != overlay.local_keys.exit_key {
         overlay.clear_cancel_arm();
     }
-    // 取色态（issue #255 / ADR 0055）：只拦 `C`（复制并退出）。
-    // Shift 的格式切换走 `WM_KEYUP`（`on_keyup`）——按住 Shift 会持续收到 KEYDOWN 自动重复，
-    // 在 KEYDOWN 里切会导致「按住不放就疯狂循环」，而 `Shift` 本来也不需要立即响应。
-    if vk == 0x43 && !ctrl_down() && overlay.picker_shown() {
-        overlay.copy_picker_color();
+    if (!ctrl_down() || vk == 0x11) && overlay.local_down(vk) {
         return LRESULT(0);
     }
     // 保存 / 快速保存（OUT-2 / ADR 0041）：带修饰键的组合键，**先于**无修饰键的覆盖层键判定
@@ -71,7 +65,6 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
     }
     match vk {
         // Esc：与右键共用分层取消（先收面板 / 取消输入；有标注则二次确认，OUT-3/ADR 0027）
-        0x1B => overlay.on_cancel(cancel_hint::KEY_ESCAPE),
         0x0D => overlay.finish_output(), // Enter：普通=复制关闭，编辑=写回贴图（ADR 0028）
         0x43 if ctrl_down() => overlay.on_copy(), // Ctrl+C
         // PIN-1：贴选区（键可配，默认未设置）；编辑模式下输出组不适用
@@ -124,15 +117,16 @@ pub(super) fn on_keydown(overlay: &mut Overlay, hwnd: HWND, wparam: WPARAM) -> L
 /// `WM_KEYUP`：Shift 松开 = 切取色格式（issue #255 / ADR 0055）。
 /// 其余按键松开不消费——调用方已处理完其余键（空格 / PrintScreen）。
 pub(super) fn on_keyup(overlay: &mut Overlay, vk: u32) {
-    if vk == VK_SHIFT.0 as u32 && overlay.picker_shown() {
-        overlay.cycle_picker_format();
-    }
+    overlay.local_up(vk);
 }
 
 /// `WM_SYSKEYDOWN`：`F10` 是系统菜单键、`Alt+键` 也走这里。
 /// 只接管动作键与保存组合，其余透传保留 `Alt+F4` / `Alt+Tab` 等系统组合。
 pub(super) fn on_syskeydown(overlay: &mut Overlay, hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let vk = wparam.0 as u32;
+    if (vk == 0x12 || vk == 0x79) && !overlay.is_editing_text() && overlay.local_down(vk) {
+        return LRESULT(0);
+    }
     let alt_down = (lparam.0 as u32 >> 29) & 1 != 0;
     // 保存 / 快速保存（ADR 0041）可绑定带 Alt 的组合键（`Alt+S`），必须在 Alt 按下时也接管；
     // 非 Alt 的系统键（`F10` 等）也先过一遍组合判定（不匹配就照旧往下走）。

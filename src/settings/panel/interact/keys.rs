@@ -18,7 +18,7 @@ impl Panel {
             return;
         };
         match vk {
-            0x1B => self.end_capture(), // Esc 取消
+            0x1B if id != RowId::HotkeyExit => self.end_capture(), // Esc 取消
             // 纯修饰键：继续等待主键
             0x10 | 0x11 | 0x12 | 0x5B | 0x5C => {}
             _ => {

@@ -35,6 +35,7 @@ mod opts;
 mod pick;
 pub(crate) mod picker;
 mod pin_edit;
+mod precision;
 mod quicksave;
 mod quickselect;
 mod recapture;
@@ -121,6 +122,8 @@ pub struct Overlay {
     tool_keys: crate::settings::ToolKeys,
     /// 长截图键（覆盖层内按下，默认 L；设置面板可改）。
     longshot_key: u32,
+    precision: precision::Precision,
+    local_keys: crate::settings::HotkeyConfig,
     /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区，仅无选区时生效。
     fullscreen_key: u32,
     /// 上次区域键（ADR 0040，默认未设置）：复用本次运行的上次框选区域，仅无选区时生效。

@@ -88,6 +88,7 @@ fn draw_nav_item(pixmap: &mut Pixmap, panel: &Panel, sec: Section, idx: usize) {
     let glyph = match sec {
         Section::General => Icon::General,
         Section::Toolbar => Icon::Toolbar,
+        Section::Menu => Icon::Menu,
         Section::Hotkeys => Icon::Keys,
         Section::Appearance => Icon::Theme,
         Section::Save => Icon::Storage,
@@ -151,24 +152,31 @@ fn draw_row(pixmap: &mut Pixmap, panel: &Panel, row: &super::controls::Row, idx:
     if hovered && !matches!(row.kind, RowKind::Button) && !super::drop_page::disabled(panel, row.id) {
         rounded_rect(pixmap, row.hover, (6.0 * s) as f32, p.row_hover, None);
     }
-    if let RowId::Toolbar(_) | RowId::ToolbarGroup(_) = row.id {
+    if let RowId::Toolbar(_) | RowId::ToolbarGroup(_) | RowId::Menu(_) = row.id {
         super::toolbar_page::handle(pixmap, panel, row);
     }
     if let RowId::Toolbar(slot) = row.id {
         super::toolbar_page::leading(pixmap, panel, row, slot);
     }
-    if matches!(row.id, RowId::DropArrange | RowId::DropMenuEdit) {
+    if let RowId::Menu(a) = row.id {
+        let icon = a.icon();
         icon::draw(
             pixmap,
-            if row.id == RowId::DropArrange {
-                Icon::Toolbar
-            } else {
-                Icon::Freehand
-            },
-            row.rect.x as f32 + 11. * s,
+            icon,
+            row.rect.x as f32 + 56. * s,
             (row.rect.y + row.rect.h / 2) as f32,
-            23. * s,
+            24. * s,
             p.accent,
+        );
+    }
+    if row.id == RowId::PinColor {
+        let [r, g, b] = panel.config.pin_color;
+        rounded_rect(
+            pixmap,
+            super::appearance::swatch(row, s),
+            6. * s,
+            [r, g, b, 255],
+            Some(p.border),
         );
     }
     let size = 16.0 * s;

@@ -22,7 +22,7 @@ impl App {
         crate::perf::mark_capture_start();
         let hinstance = self.hinstance.0 as usize;
         let main_hwnd = self.hwnd.0 as usize; // HWND 非 Send，跨线程传原生值
-        let max_height = self.config.longshot_max_height;
+        let max_height = crate::longshot::PNG_MAX;
         // 截图期间撤销贴图全局热键：F3 在覆盖层内走「贴选区」（PIN-1），
         // 否则 WM_HOTKEY 与覆盖层 WM_KEYDOWN 同时收到 F3 会双重触发（一次贴选区一次贴剪贴板）。
         let _ = unsafe { UnregisterHotKey(Some(self.hwnd), ID_HOTKEY_PIN) };
@@ -97,12 +97,11 @@ impl App {
 
     /// 贴图边框开关（贴图窗口内快捷键 → 本消息触发）：
     /// 切全部贴图的边框显示，并把新状态写入默认配置（后续新贴图跟随）。
-    pub fn toggle_pin_border(&self) {
+    pub fn toggle_pin_border(&mut self) {
         let next = crate::pin::toggle_border();
         if let Some(next) = next {
-            let mut cfg = self.config.clone();
-            cfg.pin_border = next;
-            cfg.save();
+            self.config.pin_border = next;
+            self.config.save();
         }
     }
 }
@@ -113,6 +112,8 @@ pub(crate) fn capture_options(config: &Config) -> crate::overlay::OverlayOpts {
     crate::overlay::OverlayOpts {
         palette: crate::theme::configured(config),
         tool_keys: config.tool_keys.clone(),
+        local_keys: config.hotkey.clone(),
+        wheel_speed: config.wheel_speed,
         longshot_key: config.hotkey.longshot_key,
         // 快速选区键（ADR 0040，默认未设置）：全屏 / 上次区域
         fullscreen_key: config.hotkey.fullscreen_key,

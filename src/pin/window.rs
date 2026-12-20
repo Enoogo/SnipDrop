@@ -9,10 +9,9 @@ use windows::Win32::UI::Input::Ime::{HIMC, ImmAssociateContext};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::border::{self, BORDER_PAD};
+use super::border;
 use super::dib::create_dib;
 use super::scale;
-use super::zoom::MAX_SIDE;
 
 const WINDOW_CLASS: PCWSTR = w!("snipdrop.pin");
 const ALPHA_MIN: u8 = 12;
@@ -21,15 +20,15 @@ pub(super) const ALPHA_STEP: i32 = 24;
 
 /// 单个贴图：原始图 + 当前缩放/透明度 + 上屏 DIB。
 pub(super) struct PinWindow {
-    /// 原始像素（premultiplied，含边框扩展；缩放源）。
-    pub(super) original: Pixmap,
+    /// 创建时的窗口位置与原始内容尺寸。
+    pub(super) home: (i32, i32, u32, u32),
     /// 当前缩放结果（premultiplied，透明度叠加时复用）。
     pub(super) scaled: Pixmap,
     /// 干净内容图（premultiplied，无边框扩展）：边框开关时重新烘焙用。
     pub(super) raw: Pixmap,
     /// 窗口透明度 0-255（先缩放后叠加，独立于像素通道）。
     alpha: u8,
-    /// 内容区在 original 中的四周偏移（边框扩展；0 = 无边框）。
+    /// 内容区在 scaled 中的四周偏移（边框扩展；0 = 无边框）。
     pub(super) pad: u32,
     hwnd: HWND,
     mem_dc: HDC,
@@ -47,11 +46,11 @@ pub(super) struct PinWindow {
 impl Drop for PinWindow {
     fn drop(&mut self) {
         unsafe {
-            if !self.dib_bmp.0.is_null() {
-                let _ = DeleteObject(self.dib_bmp.into());
-            }
             if !self.mem_dc.0.is_null() {
                 let _ = DeleteDC(self.mem_dc);
+            }
+            if !self.dib_bmp.0.is_null() {
+                let _ = DeleteObject(self.dib_bmp.into());
             }
         }
     }
@@ -72,7 +71,7 @@ pub(super) fn spawn(
             return Err(crate::i18n::OverlayKey::ErrorPinSize.text().into());
         };
         let premul = Pixmap::from_vec(data, in_size).ok_or_else(|| crate::i18n::OverlayKey::ErrorPinSize.text())?;
-        let pad = if show_border { BORDER_PAD } else { 0 };
+        let pad = if show_border { border::pad() } else { 0 };
         let raw = premul;
         let framed = border::with_border(&raw, show_border)
             .ok_or_else(|| crate::i18n::OverlayKey::ErrorPinBorderFailed.text())?;
@@ -117,8 +116,8 @@ pub(super) fn spawn(
         let _ = ImmAssociateContext(hwnd, HIMC(std::ptr::null_mut()));
 
         let mut win = PinWindow {
+            home: (x, y, raw.width(), raw.height()),
             raw,
-            original: pixmap.clone(),
             scaled: pixmap,
             alpha: 255,
             pad,
@@ -132,6 +131,7 @@ pub(super) fn spawn(
             drag_cursor: (0, 0),
             win_origin: (x, y),
         };
+        border::capture(hwnd, border::capturable());
         win.rebind()?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         // 分层窗口必须显式显示：UpdateLayeredWindow 不负责首次 ShowWindow，
@@ -153,11 +153,11 @@ impl PinWindow {
         unsafe {
             if need_dib {
                 let (dc, bmp, bits) = create_dib(self.scaled.width(), self.scaled.height())?;
-                if !self.dib_bmp.0.is_null() {
-                    let _ = DeleteObject(self.dib_bmp.into());
-                }
                 if !self.mem_dc.0.is_null() {
                     let _ = DeleteDC(self.mem_dc);
+                }
+                if !self.dib_bmp.0.is_null() {
+                    let _ = DeleteObject(self.dib_bmp.into());
                 }
                 self.mem_dc = dc;
                 self.dib_bmp = bmp;
@@ -166,8 +166,8 @@ impl PinWindow {
                 self.dib_h = self.scaled.height();
             }
             // straight→已按 premultiplied 解析，这里仅合成透明度并转 BGRA
-            let bgra = scale::to_bgra_premul(&self.scaled, self.alpha);
-            std::ptr::copy_nonoverlapping(bgra.as_ptr(), self.dib_bits, bgra.len());
+            let dest = std::slice::from_raw_parts_mut(self.dib_bits, self.scaled.data().len());
+            scale::write_bgra(&self.scaled, self.alpha, dest);
         }
         self.present();
         Ok(())
@@ -175,53 +175,42 @@ impl PinWindow {
 
     /// 切换边框（M2b）：重新烘焙原图并重采样，保持内容左上角屏幕位置不动。
     pub(super) fn toggle_border(&mut self, on: bool) {
-        let new_pad = if on { BORDER_PAD } else { 0 };
-        if new_pad == self.pad {
-            return;
+        let (cx, cy, w, h) = self.content_screen_rect();
+        self.set_geometry(cx, cy, w, h, on);
+    }
+    pub(super) fn reset(&mut self) {
+        let (x, y, w, h) = self.home;
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), super::zoom::TIMER_FINAL);
         }
-        let scale = self.scale();
-        // 当前内容左上角（屏幕坐标）
-        let rect = unsafe {
-            let mut r = RECT::default();
-            let _ = GetWindowRect(self.hwnd, &mut r);
-            r
-        };
-        let (cx, cy) = (
-            rect.left + (self.pad as f32 * scale) as i32,
-            rect.top + (self.pad as f32 * scale) as i32,
-        );
-        // 用干净内容图重新烘焙 + 按当前缩放重采样
-        let Some(new_orig) = border::with_border(&self.raw, on) else {
+        self.set_geometry(x + self.pad as i32, y + self.pad as i32, w, h, self.pad > 0);
+    }
+    fn set_geometry(&mut self, cx: i32, cy: i32, w: u32, h: u32, on: bool) {
+        let pad = if on { border::pad() } else { 0 };
+        let Some(content) = scale::resample(&self.raw, w, h) else {
             return;
         };
-        self.pad = new_pad;
-        self.original = new_orig;
-        let w = ((self.original.width() as f32 * scale).round() as u32).clamp(1, MAX_SIDE);
-        let h = ((self.original.height() as f32 * scale).round() as u32).clamp(1, MAX_SIDE);
-        let Some(nscaled) = scale::resample(&self.original, w, h) else {
+        let Some(framed) = border::with_border(&content, on) else {
             return;
         };
-        self.scaled = nscaled;
-        let noff = (new_pad as f32 * scale) as i32;
+        self.scaled = framed;
+        self.pad = pad;
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
                 Some(HWND_TOPMOST),
-                cx - noff,
-                cy - noff,
-                w as i32,
-                h as i32,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                cx - pad as i32,
+                cy - pad as i32,
+                self.scaled.width() as i32,
+                self.scaled.height() as i32,
+                SWP_NOACTIVATE,
             );
         }
         let _ = self.rebind();
     }
-
     pub(super) fn scale(&self) -> f32 {
-        self.scaled.width() as f32 / self.original.width() as f32
+        (self.scaled.width() - 2 * self.pad) as f32 / self.raw.width() as f32
     }
-
-    /// 调整透明度并重绘（无需重新缩放）。
     pub(super) fn adjust_alpha(&mut self, delta: i32) {
         self.alpha = (self.alpha as i32 + delta).clamp(ALPHA_MIN as i32, 255) as u8;
         let _ = self.rebind();
@@ -229,7 +218,7 @@ impl PinWindow {
 
     /// 导出内容像素（右键复制/保存用）：去除边框扩展、premultiplied → straight。
     pub(super) fn export_content(&self) -> Option<Pixmap> {
-        scale::extract_content(&self.scaled, self.pad, self.scale())
+        scale::extract_content(&self.scaled, self.pad, 1.)
     }
 
     /// UpdateLayeredWindow 提交当前 DIB 到窗口位置。

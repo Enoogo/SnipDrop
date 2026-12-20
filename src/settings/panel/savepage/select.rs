@@ -22,6 +22,7 @@ use super::super::draw::draw_text;
 use crate::settings::{PinPosition, UiScale};
 pub(super) fn select_options(id: RowId) -> Vec<&'static str> {
     match id {
+        RowId::WheelMode => vec![K::WheelLevel.text(), K::WheelSpeed.text()],
         RowId::Theme => vec![K::ThemeFollowSystem.text(), K::ThemeDark.text(), K::ThemeLight.text()],
         RowId::DoubleClick => vec![K::GeneralDoubleClickCopy.text(), K::GeneralDoubleClickPin.text()],
         RowId::PinLocation => vec![K::GeneralPinOriginal.text(), K::GeneralPinCenter.text()],
@@ -49,6 +50,7 @@ fn lang_label(pref: LangPref) -> &'static str {
 /// 当前选中的下标。
 pub(super) fn select_index(panel: &Panel, id: RowId) -> usize {
     match id {
+        RowId::WheelMode => usize::from(panel.config.wheel_speed),
         RowId::Theme => THEMES.iter().position(|t| *t == panel.config.theme).unwrap_or_default(),
         RowId::DoubleClick => ACTIONS
             .iter()
@@ -88,6 +90,7 @@ pub(super) fn select_value(panel: &Panel, id: RowId) -> &'static str {
 /// 写回选中项（并标记待应用）。
 pub(super) fn apply_option(panel: &mut Panel, id: RowId, index: usize) {
     match id {
+        RowId::WheelMode if index < 2 => panel.config.wheel_speed = index == 1,
         RowId::Theme if index < THEMES.len() => panel.set_theme(THEMES[index]),
         RowId::DoubleClick if index < ACTIONS.len() => panel.config.double_click_action = ACTIONS[index],
         RowId::PinLocation if index < 2 => {

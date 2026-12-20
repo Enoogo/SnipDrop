@@ -110,6 +110,8 @@ impl Overlay {
         if drop.enabled {
             cfg.on_exist = crate::settings::ExistingFile::Rename;
         }
+        let (vx, vy) = (self.capture.origin_x, self.capture.origin_y);
+        let origin = (vx + sel.x, vy + sel.y);
         let also_copy = cfg.also_copy;
         let hwnd = self.hwnd.0 as usize;
         std::thread::spawn(move || {
@@ -126,7 +128,7 @@ impl Overlay {
             let preview = if drop.enabled
                 && let Ok(path) = &result
             {
-                Thumbnail::new(cropped, path.clone(), drop)
+                Thumbnail::from_selection(cropped, path.clone(), drop, Some(origin))
             } else {
                 None
             };

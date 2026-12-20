@@ -49,14 +49,25 @@ impl Panel {
                 self.end_capture();
                 crate::output::quick::open_folder(&crate::longshot::debug::log_dir());
             }
+            RowId::Menu(action) => {
+                self.config.menu.toggle(action);
+                self.config_dirty = true;
+            }
+            RowId::PinFrame => {
+                self.config.pin_border ^= true;
+                self.config_dirty = true;
+            }
+            RowId::PinCapture => {
+                self.config.pin_capturable ^= true;
+                self.config_dirty = true;
+            }
             RowId::DropEnabled => {
                 self.config.drop.enabled = !self.config.drop.enabled;
                 self.config_dirty = true;
             }
             RowId::DropWheel
-            | RowId::DropMenu
-            | RowId::DropArrange
-            | RowId::DropMenuEdit
+            | RowId::DropSlide
+            | RowId::DropCapture
             | RowId::DropEnlarge
             | RowId::DropAnimate
             | RowId::DropEdit
@@ -67,9 +78,8 @@ impl Panel {
                 let d = &mut self.config.drop;
                 let field = match id {
                     RowId::DropWheel => &mut d.wheel_zoom,
-                    RowId::DropMenu => &mut d.click_menu,
-                    RowId::DropArrange => &mut d.menu_arrange,
-                    RowId::DropMenuEdit => &mut d.menu_edit,
+                    RowId::DropSlide => &mut d.animate_slide,
+                    RowId::DropCapture => &mut d.capturable,
                     RowId::DropEnlarge => &mut d.enlarge,
                     RowId::DropAnimate => &mut d.animate_close,
                     RowId::DropEdit => &mut d.edit,
@@ -86,6 +96,9 @@ impl Panel {
             | RowId::DropEnlargeEdge
             | RowId::DropRadius
             | RowId::DropSpeed
+            | RowId::DropTimeout
+            | RowId::PinColor
+            | RowId::PinWidth
             | RowId::DropSlowTime
             | RowId::DropRepulsion => {
                 crate::settings::panel::textbox::begin(self, id);

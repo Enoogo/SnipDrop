@@ -61,6 +61,7 @@ icon_table! {
     Delete => "panel/delete.svg",
     General => "panel/general.svg",
     Toolbar => "panel/toolbar.svg",
+    Menu=>"panel/menu.svg",
     Keys => "panel/keys.svg",
     Storage => "panel/storage.svg",
     Theme => "panel/theme.svg",

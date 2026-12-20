@@ -202,6 +202,10 @@ mod tests {
             ("再次截图", "未设置".into()),
             ("全屏", "未设置".into()),
             ("上次区域", "未设置".into()),
+            ("方形截图", "Shift".into()),
+            ("切换颜色格式", "Shift".into()),
+            ("复制色值", "C".into()),
+            ("退出截图", "Esc".into()),
             ("保存", "未设置".into()),
             ("快速保存", "未设置".into()),
             ("贴图", "未设置".into()),
@@ -220,6 +224,7 @@ mod tests {
             ("手绘", "0".into()),
             // EDT-23：水印用字母 W（数字键已用完），仍可改
             ("水印", "W".into()),
+            ("开关 Drop", "未设置".into()),
             ("清空缩略图", "未设置".into()),
             ("按住复制并保留缩略图", "未设置".into()),
         ];
@@ -246,7 +251,13 @@ mod tests {
             KEY_ROWS
                 .iter()
                 .find(|c| {
-                    if c.id == skip {
+                    if c.id == skip
+                        || matches!(
+                            (skip, c.id),
+                            (RowId::HotkeyRatio, RowId::HotkeyColorFormat)
+                                | (RowId::HotkeyColorFormat, RowId::HotkeyRatio)
+                        )
+                    {
                         return false;
                     }
                     let (cv, cm) = c.current(&cfg);

@@ -7,6 +7,39 @@ use crate::i18n::SettingsKey;
 pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
     use SettingsKey::*;
     match k {
+        NavMenu => "Menu",
+        PinReset => "Reset all pins",
+        MenuHelp => "Drag the six dots to reorder items. Reset appears only on pins, Arrange only on thumbnails.",
+        PinCapture => "Capture pins",
+        DropCapture => "Capture thumbnails",
+        DropSlide => "Slide animation",
+        DropTimeout => "Timeout",
+        DropTimeoutHelp => {
+            "Timing starts after the slow hold. After timeout release, drag again and meet both conditions. Use 0 for no timeout."
+        }
+        PinFrame => "Show pin border",
+        PinWidth => "Border width",
+        PinColor => "Border color",
+        PinStyleHelp => {
+            "Click the swatch or enter a six-digit hex color such as #1E90FF. Width is 1 to 32 px and stays fixed when zooming. The border is excluded from exports."
+        }
+        WheelMode => "Mouse wheel",
+        WheelLevel => "Change snap level",
+        WheelSpeed => "Adjust pointer speed",
+        WheelHelp => "During capture only. Scroll up to slow the pointer, down to restore it up to the original speed.",
+        KeyDropToggle => "Toggle Drop",
+        KeyRatio => "Square selection",
+        KeyRatioHelp => {
+            "Hold before dragging for a square. Hold mid-drag to lock the current aspect ratio. Release to unlock."
+        }
+        KeyColorFormat => "Color format",
+        KeyColorCopy => "Copy color",
+        KeyExit => "Exit capture",
+        KeyFormatHelp => {
+            "Tap before selecting during capture to cycle formats. Holding the square key to drag does not switch formats."
+        }
+        KeyCopyHelp => "During capture, copy the color under the pointer before selecting.",
+        KeyExitHelp => "During capture, cancel the current action or exit.",
         NavGeneral => "General",
         NavToolbar => "Toolbar",
         NavHotkeys => "Shortcuts",
@@ -14,9 +47,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         NavAppearance => "Appearance",
         NavDrop => "Drop",
         DropWheel => "Zoom with the wheel",
-        DropMenu => "Click to open menu",
         DropArrange => "Arrange thumbnails",
-        DropMenuEdit => "Edit image",
         KeyCopyDrop => "Hold to copy and keep",
         PinLocation => "Pinned image position",
         ScaleLabel => "UI scale",
@@ -28,9 +59,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         DropCaptureTitle => "Capture and size",
         DropLookTitle => "Appearance",
         DropPlaceTitle => "Placement and drag",
-        DropActionTitle => "Mouse and menu",
+        DropActionTitle => "Files and capture",
         AboutCopyright => "Copyright © 2026 Enoogo",
-        ToolbarDragHint => "Drag a handle to reorder tools or groups",
         DropEnabled => "Enable Drop",
         DropEdit => "Edit after capture",
         DropMinEdge => "Minimum long edge",
@@ -70,13 +100,11 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         }
         DropSaveHint => "Drop uses your Save settings and keeps the image at its original size.",
         DropMoveHint => "Drag to reposition a thumbnail. Press Esc to cancel.",
-        DropDismissHint => {
-            "When off, right-clicking, using the close button or clearing thumbnails also deletes the linked files."
-        }
+        DropDismissHint => "When off, closing or clearing thumbnails also deletes the linked files.",
         DropFailed => "Couldn’t display or drag the thumbnail. Check the saved file and try again.",
 
         GeneralAutostart => "Start with Windows",
-        GeneralConfirmCancel => "Press Esc or right-click twice to exit",
+        GeneralConfirmCancel => "Press Esc or right-click twice to discard edits and exit",
         GeneralLanguage => "Language",
         GeneralPinOriginal => "Original capture position",
         GeneralPinCenter => "Center of screen",

@@ -97,6 +97,15 @@ impl Panel {
     /// 当前页的布局（带快捷键页当前子页签）：绘制、命中、高度全走这一份，
     /// 避免「画的是 A 组、点的是 B 组」这种错位。
     pub(super) fn layout(&self) -> controls::Layout {
+        if self.section == Section::Menu {
+            let mut items = Section::ALL.into_iter().map(controls::Item::Nav).collect();
+            controls::toolbar_layout::menu_rows(self.scale, &self.config.menu, &mut items);
+            return controls::Layout {
+                items,
+                height: (controls::H as f32 * self.scale) as i32,
+                tab_bar: None,
+            };
+        }
         if self.section == Section::Toolbar {
             return controls::toolbar_layout::layout(self.scale, &self.config.toolbar, self.reorder.offset);
         }
@@ -212,6 +221,10 @@ pub fn run(app: &mut App) {
                 p.config_dirty = false;
                 let cfg = p.config.clone();
                 app.apply_panel_config(&cfg);
+            } else if p.config.drop.enabled != app.config.drop.enabled || p.config.pin_border != app.config.pin_border {
+                p.config.drop.enabled = app.config.drop.enabled;
+                p.config.pin_border = app.config.pin_border;
+                window::repaint_full(hwnd, p);
             }
         }
     }

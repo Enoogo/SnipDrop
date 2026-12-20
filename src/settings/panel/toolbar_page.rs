@@ -135,24 +135,16 @@ pub(super) fn handle(pm: &mut Pixmap, panel: &Panel, row: &Row) {
 }
 
 pub(super) fn draw_list(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
-    if panel.section != Section::Toolbar {
+    if !matches!(panel.section, Section::Toolbar | Section::Menu) {
         return;
     }
     let (s, p) = (panel.scale, panel.palette);
-    let (track, thumb) = reorder::scrollbar(panel);
-    rounded_rect(pm, track, 3. * s, p.container, None);
-    rounded_rect(pm, thumb, 3. * s, p.border, None);
-    let hint = crate::i18n::SettingsKey::ToolbarDragHint.text();
-    let w = crate::render::text::measure(hint, &crate::render::text::FontSpec::new(15. * s)).0;
-    draw_text(
-        pm,
-        panel.content_w() as f32 - 38. * s - w,
-        26. * s,
-        hint,
-        15. * s,
-        p.text_dim,
-    );
-    if let Some((target, after)) = panel.reorder.marker(&panel.config.toolbar) {
+    if panel.section == Section::Toolbar {
+        let (track, thumb) = reorder::scrollbar(panel);
+        rounded_rect(pm, track, 3. * s, p.container, None);
+        rounded_rect(pm, thumb, 3. * s, p.border, None);
+    }
+    if let Some((target, after)) = panel.reorder.marker(&panel.config) {
         for it in &layout.items {
             if let Item::Row(row) = it
                 && row.id == target

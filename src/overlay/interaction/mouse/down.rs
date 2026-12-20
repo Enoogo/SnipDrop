@@ -131,6 +131,7 @@ impl crate::overlay::Overlay {
     /// 开始新的框选（返回初始 1px 选区）。
     pub(super) fn begin_select(&mut self, x: i32, y: i32) -> crate::overlay::geometry::SelRect {
         let sel = crate::overlay::geometry::SelRect { x, y, w: 1, h: 1 };
+        self.begin_ratio();
         self.phase = Phase::Selecting;
         self.drag = Some(Drag {
             handle: Handle::Move,

@@ -8,6 +8,9 @@
 keys!(
     LongshotKey,
     Longshot {
+        StorageError,
+        UsePng,
+        LargeSaved,
         /// 状态条默认提示（无异常时的常驻一行）。
         BarIdle,
         /// 「撤销」按钮气泡。

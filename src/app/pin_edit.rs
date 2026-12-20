@@ -111,6 +111,8 @@ impl App {
         let opts = crate::overlay::OverlayOpts {
             palette: crate::theme::configured(&self.config),
             tool_keys: self.config.tool_keys.clone(),
+            local_keys: self.config.hotkey.clone(),
+            wheel_speed: false,
             longshot_key: self.config.hotkey.longshot_key,
             // 贴图编辑模式选区锁定（ADR 0028），快速选区天然不生效；照配置传即可
             fullscreen_key: self.config.hotkey.fullscreen_key,

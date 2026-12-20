@@ -13,7 +13,11 @@ use tiny_skia::{Pixmap, Rect, Transform};
 pub(super) fn commit(panel: &mut Panel, id: RowId, text: &str) {
     let d = &mut panel.config.drop;
     let old = *d;
-    if id == RowId::DropScale {
+    if id == RowId::DropTimeout {
+        if let Ok(ms) = text.trim().parse() {
+            d.timeout_ms = ms
+        }
+    } else if id == RowId::DropScale {
         if let Some(v) = crate::settings::DropConfig::parse(text) {
             d.percent = v;
         }
@@ -32,19 +36,23 @@ pub(super) fn commit(panel: &mut Panel, id: RowId, text: &str) {
 }
 
 pub(super) fn disabled(panel: &Panel, id: RowId) -> bool {
-    panel.section == Section::Drop
-        && id != RowId::DropEnabled
-        && (!panel.config.drop.enabled
-            || (matches!(id, RowId::DropArrange | RowId::DropMenuEdit) && !panel.config.drop.click_menu)
-            || (id == RowId::DropEnlargeEdge && !panel.config.drop.enlarge)
-            || (id == RowId::DropRadius && !panel.config.drop.rounded)
-            || (id == RowId::DropRepulsion && panel.config.drop.allow_overlap))
+    let c = &panel.config;
+    let d = c.drop;
+    match id {
+        RowId::ControlSnap => !c.window_snap,
+        RowId::PinColor | RowId::PinWidth => !c.pin_border,
+        RowId::DropEnabled | RowId::PinCapture => false,
+        RowId::DropWheel | RowId::HotkeyCopyDrop | RowId::HotkeyClearDrop => !d.enabled,
+        RowId::HotkeyColorFormat | RowId::HotkeyColorCopy => !c.color_picker,
+        RowId::SaveNotify | RowId::QuickOnExist => d.enabled,
+        RowId::DropEnlargeEdge => !d.enabled || !d.enlarge,
+        RowId::DropRadius => !d.enabled || !d.rounded,
+        RowId::DropRepulsion => !d.enabled || d.allow_overlap,
+        _ => panel.section == Section::Drop && !d.enabled,
+    }
 }
 
 pub(super) fn draw(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
-    if panel.section != Section::Drop {
-        return;
-    }
     let p = panel.palette;
     for item in &layout.items {
         let Item::Row(row) = item else { continue };
@@ -64,13 +72,13 @@ pub(super) fn draw(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
 
 const CAPTURE: [(RowId, RowKind, K); 10] = [
     (RowId::DropEdit, RowKind::Toggle, K::DropEdit),
-    (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
     (RowId::DropScale, RowKind::TextInput, K::DropScale),
     (RowId::DropMinEdge, RowKind::TextInput, K::DropMinEdge),
     (RowId::DropEnlarge, RowKind::Toggle, K::DropEnlarge),
     (RowId::DropEnlargeEdge, RowKind::TextInput, K::DropEnlargeEdge),
     (RowId::DropShadow, RowKind::Toggle, K::DropShadow),
     (RowId::DropAnimate, RowKind::Toggle, K::DropAnimate),
+    (RowId::DropSlide, RowKind::Toggle, K::DropSlide),
     (RowId::DropRounded, RowKind::Toggle, K::DropRounded),
     (RowId::DropRadius, RowKind::TextInput, K::DropRadius),
 ];
@@ -81,10 +89,10 @@ const INTERACTION: [(RowId, RowKind, K); 10] = [
     (RowId::DropRepulsion, RowKind::TextInput, K::DropRepulsion),
     (RowId::DropSpeed, RowKind::TextInput, K::DropSpeed),
     (RowId::DropSlowTime, RowKind::TextInput, K::DropSlowTime),
-    (RowId::DropWheel, RowKind::Toggle, K::DropWheel),
-    (RowId::DropMenu, RowKind::Toggle, K::DropMenu),
-    (RowId::DropArrange, RowKind::Toggle, K::DropArrange),
-    (RowId::DropMenuEdit, RowKind::Toggle, K::DropMenuEdit),
+    (RowId::DropTimeout, RowKind::TextInput, K::DropTimeout),
+    (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
+    (RowId::DropCapture, RowKind::Toggle, K::DropCapture),
+    (RowId::PinCapture, RowKind::Toggle, K::PinCapture),
 ];
 
 pub(super) fn rows(y0: i32, s: f32, items: &mut Vec<Item>) {
@@ -105,13 +113,13 @@ pub(super) fn rows(y0: i32, s: f32, items: &mut Vec<Item>) {
     for (column, specs) in [CAPTURE, INTERACTION].into_iter().enumerate() {
         let x = left + column as i32 * (cell + gap);
         for (i, (id, kind, label)) in specs.into_iter().enumerate() {
-            let top = 44. + 40. * i as f32 + if i < 6 { 30. } else { 60. };
+            let top = 44. + 40. * i as f32 + if i < [5, 7][column] { 30. } else { 60. };
             let y = y0 + px(top);
             let h = px(top + 40.) - px(top);
             let mut row = controls::mk_row_tall(id, kind, label.text(), y, s, h);
             row.rect = SelRect { x, y, w: cell, h };
-            row.label_pad = if matches!(id, RowId::DropArrange | RowId::DropMenuEdit) {
-                px(28.)
+            row.label_pad = if matches!(id, RowId::DropEnlargeEdge | RowId::DropRadius | RowId::DropRepulsion) {
+                px(16.)
             } else {
                 0
             };
@@ -157,7 +165,7 @@ pub(super) fn background(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
             RowId::DropEdit => K::DropCaptureTitle,
             RowId::DropShadow => K::DropLookTitle,
             RowId::DropCorner => K::DropPlaceTitle,
-            RowId::DropWheel => K::DropActionTitle,
+            RowId::DropKeep => K::DropActionTitle,
             _ => continue,
         };
         super::draw::draw_text(

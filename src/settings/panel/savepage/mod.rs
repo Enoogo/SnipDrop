@@ -50,6 +50,7 @@ pub(super) fn draw(pixmap: &mut Pixmap, panel: &Panel, row: &Row) {
         // 下拉行：保存页的格式 / 同名策略、通用页的界面语言（I18N-1 / ADR 0047）、
         // 关于页的更新模式（SYS-7 / ADR 0061）
         RowId::PinLocation
+        | RowId::WheelMode
         | RowId::DoubleClick
         | RowId::Theme
         | RowId::UiScale
@@ -120,6 +121,7 @@ pub(super) fn on_click(panel: &mut Panel, id: RowId) -> bool {
         }
         // 下拉：点开列表（再点一次收起），选项由 `on_list_click` 写回
         RowId::PinLocation
+        | RowId::WheelMode
         | RowId::DoubleClick
         | RowId::Theme
         | RowId::UiScale

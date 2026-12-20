@@ -20,6 +20,8 @@ impl Overlay {
         let OverlayOpts {
             palette,
             tool_keys,
+            local_keys,
+            wheel_speed,
             longshot_key,
             fullscreen_key,
             last_area_key,
@@ -122,6 +124,8 @@ impl Overlay {
             ui: super::ui::Ui::resolve(ui_scale),
             selection,
             first_paint: true,
+            precision: super::precision::Precision::new(wheel_speed),
+            local_keys,
             phase: Phase::Adjusting,
             drag: None,
             doc: Document::new(),

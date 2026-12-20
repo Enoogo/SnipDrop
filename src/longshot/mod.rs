@@ -5,12 +5,14 @@
 //! `session` 会话状态机、`window` 执行窗口、`bar` 状态条绘制、`present` 上屏、
 //! `preview` 拼接结果预览窗。
 
+pub const PNG_MAX: u32 = i32::MAX as u32;
 mod bar;
 mod border;
 // 日志目录给设置面板的「打开日志文件夹」用（SYS-9 / ADR 0046），故对外可见
 pub(crate) mod debug;
 mod engine;
 mod events;
+mod export;
 mod present;
 mod preview;
 mod rows;
@@ -36,7 +38,7 @@ fn main_owner() -> Option<windows::Win32::Foundation::HWND> {
 
 /// 长截图主流程：创建执行窗口阻塞运行，完成后复制到剪贴板并保存。
 /// 保存目标：用户点过「另存为」则写到所选路径；否则自动存到默认目录（PNG）。
-/// 两种情况都会复制到剪贴板（OUT-1）。
+/// 文件保存完成后再尝试复制，超出剪贴板容量时给出文件位置。
 pub fn run(
     x: i32,
     y: i32,
@@ -51,19 +53,8 @@ pub fn run(
     let Some(outcome) = window::run(x, y, w, h, hinstance, max_height, palette, ui_scale, save) else {
         return; // 取消或失败（窗口内已提示）
     };
-    let window::Outcome { pixmap, save_as } = outcome;
-    // 输出：复制 + 保存（与普通截图 Enter / Ctrl+S 行为一致，OUT-1/OUT-2）
-    // 错误文案与覆盖层共用（`OverlayKey::OutputCopyFailed` / `OutputSaveFailed`），
-    // 同一件事不维护两份译文。
+    let window::Outcome { canvas, save_as } = outcome;
     std::thread::spawn(move || {
-        if let Err(e) = crate::output::copy_to_clipboard(&pixmap) {
-            let text = crate::i18n::fill(
-                crate::i18n::OverlayKey::OutputCopyFailed.text(),
-                &[("e", &e.to_string())],
-            );
-            crate::app::message_box(main_owner(), &text, MB_OK | MB_ICONERROR);
-        }
-        // 另存为：用户已选好路径与格式，不再额外往默认目录写一份
         let path = match save_as {
             Some(path) => path,
             None => {
@@ -72,7 +63,7 @@ pub fn run(
                 dir.join(crate::output::timestamped_filename("png"))
             }
         };
-        if let Err(e) = crate::output::save_file(&pixmap, &path) {
+        if let Err(e) = export::save(&canvas, &path) {
             let text = crate::i18n::fill(
                 crate::i18n::OverlayKey::OutputSaveFailed.text(),
                 &[("e", &e.to_string())],

@@ -22,9 +22,9 @@ impl Corner {
 pub struct DropConfig {
     pub enabled: bool,
     pub wheel_zoom: bool,
-    pub click_menu: bool,
-    pub menu_arrange: bool,
-    pub menu_edit: bool,
+    pub capturable: bool,
+    pub animate_slide: bool,
+    pub timeout_ms: u32,
     pub edit: bool,
     #[serde(deserialize_with = "deserialize_scale")]
     pub percent: f32,
@@ -52,9 +52,9 @@ impl Default for DropConfig {
         Self {
             enabled: true,
             wheel_zoom: true,
-            click_menu: true,
-            menu_arrange: true,
-            menu_edit: true,
+            capturable: false,
+            animate_slide: true,
+            timeout_ms: 1000,
             edit: false,
             percent: 30.0,
             min_edge: 120,
@@ -119,9 +119,10 @@ mod tests {
             toml::from_str("[drop]\nenabled = false\nenlarge = false\ndwell_radius = 9\ndwell_ms = 765").unwrap();
         assert_eq!((legacy.drop.speed_px_s, legacy.drop.slow_ms), (0, 300));
         assert!(!legacy.drop.enabled && !legacy.drop.enlarge);
-        assert!(legacy.drop.wheel_zoom && legacy.drop.click_menu && legacy.drop.menu_arrange && legacy.drop.menu_edit);
+        assert!(legacy.drop.wheel_zoom && !legacy.drop.capturable && legacy.drop.animate_slide);
+        assert_eq!(legacy.drop.timeout_ms, 1000);
         assert_eq!(legacy.hotkey.copy_drop_key, super::super::UNBOUND);
-        config.drop.menu_edit = false;
+        config.drop.timeout_ms = 0;
         config.drop.min_edge = 210;
         config.drop.enlarge = true;
         config.drop.enlarge_edge = 300;

@@ -112,11 +112,11 @@ impl Canvas {
             self.prev_sigs = ns;
             return Step::Still;
         }
-        if self.content_rows + rows > self.max_height {
-            self.prev = frame.to_vec();
-            self.prev_sigs = ns;
+        let remaining = self.max_height.saturating_sub(self.height());
+        if remaining == 0 {
             return Step::Limit;
         }
+        let rows = rows.min(remaining);
         let prepend = m.offset < 0;
         // 粘滞侧栏（论坛的话题侧栏、时间轴、聊天窗左右栏）：真实滚过一大段后检测一次，
         // 之后拼入的行把那几列用相邻背景填平，否则侧栏会随每一段重复一遍。
@@ -124,15 +124,23 @@ impl Canvas {
             self.mask_tries += 1;
             self.masks = stitch::static_columns(&self.prev, frame, self.w, h, self.header_h, self.footer_h);
         }
-        if prepend {
-            self.rows.prepend_masked(frame, m.start, m.end, &self.masks);
+        let (start, end) = if prepend {
+            (m.end - rows, m.end)
         } else {
-            self.rows.append_masked(frame, m.start, m.end, &self.masks);
+            (m.start, m.start + rows)
+        };
+        if let Err(e) = self.rows.insert(frame, start, end, &self.masks, prepend) {
+            super::super::debug::log(&format!("longshot storage: {e}"));
+            return Step::StorageError;
         }
         self.content_rows = self.rows.height();
         self.segments.push((prepend, rows));
         self.prev = frame.to_vec();
         self.prev_sigs = ns;
-        Step::Appended { offset: m.offset, rows }
+        if self.height() == self.max_height {
+            Step::Limit
+        } else {
+            Step::Appended { offset: m.offset, rows }
+        }
     }
 }

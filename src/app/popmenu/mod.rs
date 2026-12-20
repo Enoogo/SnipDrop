@@ -251,31 +251,30 @@ mod place_tests {
 #[test]
 #[ignore = "manual preview"]
 fn manual_menu_preview() {
-    use crate::i18n::SettingsKey as K;
-    let ctx = Ctx {
-        items: vec![
-            Item {
-                id: 41101,
-                text: K::DropArrange.text(),
-                separator_before: false,
-            },
-            Item {
-                id: 41102,
-                text: K::DropMenuEdit.text(),
-                separator_before: false,
-            },
-        ],
-        palette: &crate::theme::LIGHT,
-        scale: 1.5,
-        w: 300,
-        h: 168,
-        ys: vec![12, 84],
-        hover: Some(1),
-        result: None,
-        hwnd: Default::default(),
-        mem_dc: Default::default(),
-        dib_bmp: Default::default(),
-        dib_bits: std::ptr::null_mut(),
-    };
-    draw::paint(&ctx).unwrap().save_png("target/menu.png").unwrap();
+    for (drop, file) in [(true, "target/menu.png"), (false, "target/pin-menu.png")] {
+        let order = crate::settings::MenuConfig::default().visible(drop);
+        let items = order
+            .into_iter()
+            .map(|a| Item {
+                id: a.command(),
+                text: a.label(),
+                separator_before: a == crate::settings::MenuAction::Close,
+            })
+            .collect();
+        let ctx = Ctx {
+            items,
+            palette: &crate::theme::LIGHT,
+            scale: 1.25,
+            w: 250,
+            h: 391,
+            ys: vec![10, 70, 130, 190, 261, 321],
+            hover: Some(3),
+            result: None,
+            hwnd: Default::default(),
+            mem_dc: Default::default(),
+            dib_bmp: Default::default(),
+            dib_bits: std::ptr::null_mut(),
+        };
+        draw::paint(&ctx).unwrap().save_png(file).unwrap();
+    }
 }

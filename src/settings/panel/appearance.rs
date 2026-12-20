@@ -16,6 +16,27 @@ pub(super) fn choose(panel: &mut Panel, x: i32, y: i32) -> bool {
     if panel.section != Section::Appearance {
         return false;
     }
+    if panel.config.pin_border && panel.layout().items.iter().any(|item|{
+        matches!(item,super::controls::Item::Row(r) if r.id==super::controls::RowId::PinColor && crate::overlay::geometry::in_rect(swatch(r,panel.scale),x,y))
+    }){
+        use windows::Win32::{Foundation::COLORREF,UI::Controls::Dialogs::{ChooseColorW,CHOOSECOLORW,CC_RGBINIT,CC_FULLOPEN}};
+        let mut custom=[COLORREF(0xffffff);16];
+        let [r,g,b]=panel.config.pin_color;
+        let mut options=CHOOSECOLORW{
+            lStructSize:size_of::<CHOOSECOLORW>() as u32,
+            hwndOwner:panel.hwnd,
+            rgbResult:COLORREF(u32::from_le_bytes([r,g,b,0])),
+            lpCustColors:custom.as_mut_ptr(),
+            Flags:CC_RGBINIT|CC_FULLOPEN,
+            ..Default::default()
+        };
+        if unsafe{ChooseColorW(&mut options)}.as_bool(){
+            let [r,g,b,_]=options.rgbResult.0.to_le_bytes();
+            panel.config.pin_color=[r,g,b];
+            panel.config_dirty=true;
+        }
+        return true
+    }
     for i in 0..theme::COUNT {
         let (cx, cy) = center(i, panel.scale);
         if (x as f32 - cx).hypot(y as f32 - cy) <= 29. * panel.scale {
@@ -80,4 +101,40 @@ mod tests {
             assert_eq!(toml::from_str::<crate::settings::Config>(&s).unwrap().accent, i as u8);
         }
     }
+}
+
+pub(super) fn swatch(row: &super::controls::Row, s: f32) -> SelRect {
+    let d = (26. * s) as i32;
+    SelRect {
+        x: row.control.x - d - (12. * s) as i32,
+        y: row.rect.y + (row.rect.h - d) / 2,
+        w: d,
+        h: d,
+    }
+}
+
+pub(super) fn commit_field(panel: &mut Panel, id: super::controls::RowId, text: &str) -> bool {
+    use super::controls::RowId;
+    if id == RowId::PinWidth {
+        if let Ok(n) = text.trim().parse::<u8>()
+            && (1..=32).contains(&n)
+        {
+            panel.config.pin_width = n;
+            panel.config_dirty = true;
+        }
+        return true;
+    }
+    if id == RowId::PinColor {
+        let hex = text.trim().trim_start_matches('#');
+        if hex.len() == 6
+            && let Ok(value) = u32::from_str_radix(hex, 16)
+        {
+            let [_, r, g, b] = value.to_be_bytes();
+            panel.config.pin_color = [r, g, b];
+            panel.config_dirty = true;
+        }
+        return true;
+    }
+
+    false
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Drop 预览及生命周期（OUT-5 / ADR 0063）。所有 HWND 与拖放都归托盘线程。
-mod actions;
-mod close;
+pub(super) mod actions;
+pub(super) mod close;
 pub(crate) use actions::preferences;
 mod drag;
 pub(crate) mod edit;
@@ -12,6 +12,7 @@ mod integration;
 mod layout;
 mod motion;
 mod repel;
+mod slide;
 mod window;
 
 use crate::settings::DropConfig;
@@ -28,6 +29,7 @@ pub(crate) struct Thumbnail {
     identity: Option<file::Identity>,
     image: Arc<Pixmap>,
     loaded_full: bool,
+    launch: Option<slide::Slide>,
     size: (i32, i32),
     manual: Option<RECT>,
     pushed: bool,
@@ -45,21 +47,33 @@ thread_local! {
 }
 
 impl Thumbnail {
+    #[cfg(test)]
     pub(crate) fn new(image: Pixmap, path: PathBuf, cfg: DropConfig) -> Option<Self> {
+        Self::from_selection(image, path, cfg, None)
+    }
+    pub(crate) fn from_selection(
+        image: Pixmap,
+        path: PathBuf,
+        cfg: DropConfig,
+        origin: Option<(i32, i32)>,
+    ) -> Option<Self> {
         let identity = file::record(&path);
         let (w, h) = layout::scaled(image.width(), image.height(), cfg);
         let loaded_full = w >= image.width() && h >= image.height();
-        let scaled = if loaded_full {
-            // 放大留到排版后，避免为超出工作区的尺寸分配内存。
-            image
+        let origin = origin.filter(|_| cfg.animate_slide);
+        let (scaled, launch) = if loaded_full {
+            let launch = origin.map(|p| slide::Slide::new(p, image.clone()));
+            (image, launch)
         } else {
-            super::scale::resample(&image, w, h)?
+            let scaled = super::scale::resample(&image, w, h)?;
+            (scaled, origin.map(|p| slide::Slide::new(p, image)))
         };
         Some(Self {
             path,
             identity,
             image: Arc::new(scaled),
             loaded_full,
+            launch,
             size: (w as i32, h as i32),
             manual: None,
             pushed: false,
@@ -98,6 +112,10 @@ pub(crate) fn receive(instance: HINSTANCE, cfg: DropConfig) {
 
 pub(crate) fn configure(cfg: DropConfig) {
     CONFIG.set(cfg);
+    let ids = WINDOWS.with_borrow(|v| v.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+    for hwnd in ids {
+        super::border::capture(hwnd, cfg.capturable)
+    }
     if !cfg.enabled {
         dismiss_all();
     } else {
@@ -147,7 +165,7 @@ fn reflow_after(priority: Option<HWND>) {
                 }
                 let mut frame = Frame::new(r, cfg);
                 frame.hover = p.frame.is_some_and(|f| f.hover);
-                let redraw = p.frame != Some(frame);
+                let redraw = p.frame != Some(frame) || (p.placed != r && slide::active(*hwnd));
                 if !redraw && p.placed == r {
                     return None;
                 }
@@ -159,6 +177,9 @@ fn reflow_after(priority: Option<HWND>) {
     });
     // Win32 可能重入，不跨窗口调用借用 WINDOWS。
     for (hwnd, frame, pos, image) in jobs {
+        if slide::start(hwnd) {
+            continue;
+        }
         if let Some(img) = image
             && !frame.present(hwnd, &img, pos)
         {
@@ -254,4 +275,9 @@ fn dismiss(target: Option<HWND>, keep: bool) {
 #[cfg(test)]
 pub(crate) fn visible_for_test() -> Vec<(HWND, PathBuf)> {
     WINDOWS.with_borrow(|list| list.iter().map(|(id, p)| (*id, p.path.clone())).collect())
+}
+
+#[cfg(test)]
+pub(crate) fn sliding_for_test(hwnd: HWND) -> bool {
+    slide::active(hwnd)
 }

@@ -61,9 +61,6 @@ pub(super) fn begin(hwnd: HWND, lp: LPARAM) {
             return;
         }
         if !DragDetect(hwnd, start).as_bool() {
-            if !pressed() && GetAsyncKeyState(VK_ESCAPE.0 as i32) >= 0 {
-                super::actions::menu(hwnd);
-            }
             return;
         }
         super::close::hover(hwnd, false);
@@ -76,7 +73,7 @@ pub(super) fn begin(hwnd: HWND, lp: LPARAM) {
     unsafe {
         let _ = GetCursorPos(&mut point);
     }
-    let gate = SpeedGate::new(point, Instant::now(), cfg.speed_px_s, cfg.slow_ms);
+    let gate = SpeedGate::new(point, Instant::now(), cfg.speed_px_s, cfg.slow_ms).timeout(cfg.timeout_ms);
     DRAG.set(Some(Motion {
         hwnd,
         start,

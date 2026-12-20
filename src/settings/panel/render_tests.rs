@@ -93,6 +93,33 @@ fn hotkey_tabs_text_is_visible() {
 }
 
 #[test]
+fn conditional_controls_and_numeric_inputs() {
+    use super::{controls::RowId::*, drop_page::disabled};
+    let mut p = Panel::for_test(Section::General, crate::theme::Theme::Light);
+    p.config.window_snap = false;
+    assert!(disabled(&p, ControlSnap));
+    assert!(!disabled(&p, WheelMode));
+    p.section = Section::Appearance;
+    p.config.pin_border = false;
+    assert!(disabled(&p, PinColor) && disabled(&p, PinWidth));
+    p.config.pin_border = true;
+    for (id, value) in [(PinColor, "#4800cd"), (PinWidth, "3"), (DropTimeout, "0")] {
+        if id == DropTimeout {
+            p.section = Section::Drop;
+        }
+        super::textbox::begin(&mut p, id);
+        p.editing.as_mut().unwrap().insert_str(value);
+        super::textbox::commit(&mut p);
+    }
+    assert_eq!(p.config.pin_color, [72, 0, 205]);
+    assert_eq!(p.config.pin_width, 3);
+    assert_eq!(p.config.drop.timeout_ms, 0);
+    p.config.drop.enabled = false;
+    assert!(disabled(&p, DropTimeout) && disabled(&p, DropSlide));
+    assert!(!disabled(&p, PinCapture));
+}
+
+#[test]
 #[ignore = "uses mouse capture on a hidden test window"]
 fn toolbar_pointer_capture_scroll_reorder_and_cancel() {
     use super::{controls::toolbar_layout as list, reorder, window};
@@ -446,7 +473,7 @@ fn localized_panel_previews() {
                     p.config.theme = crate::settings::ThemeSetting::Dark;
                 }
                 if section == Section::General {
-                    p.open_select = Some(super::controls::RowId::DoubleClick);
+                    p.open_select = Some(super::controls::RowId::WheelMode);
                 }
                 if section == Section::Drop {
                     let (pm, _) = paint(&p);

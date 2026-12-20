@@ -9,7 +9,7 @@ use super::super::RowId;
 use super::{KeyGroup, KeyRowSpec};
 use crate::i18n::SettingsKey as K;
 /// 快捷键行元数据（顺序即界面顺序：**同组内相邻**，组与组之间由子页签分隔，ADR 0041）。
-pub const KEY_ROWS: [KeyRowSpec; 23] = [
+pub const KEY_ROWS: [KeyRowSpec; 28] = [
     // ── 子页签「截图」─────────────────────────────────────────────
     KeyRowSpec::hotkey(
         RowId::HotkeyShot,
@@ -47,6 +47,34 @@ pub const KEY_ROWS: [KeyRowSpec; 23] = [
         KeyGroup::Capture,
         |hk, _| (hk.last_area_key, 0),
         |cfg, vk, _| cfg.hotkey.last_area_key = vk,
+    ),
+    KeyRowSpec::plain(
+        RowId::HotkeyRatio,
+        K::KeyRatio,
+        KeyGroup::Capture,
+        |hk, _| (hk.ratio_key, 0),
+        |cfg, vk, _| cfg.hotkey.ratio_key = vk,
+    ),
+    KeyRowSpec::plain(
+        RowId::HotkeyColorFormat,
+        K::KeyColorFormat,
+        KeyGroup::Capture,
+        |hk, _| (hk.color_format_key, 0),
+        |cfg, vk, _| cfg.hotkey.color_format_key = vk,
+    ),
+    KeyRowSpec::plain(
+        RowId::HotkeyColorCopy,
+        K::KeyColorCopy,
+        KeyGroup::Capture,
+        |hk, _| (hk.color_copy_key, 0),
+        |cfg, vk, _| cfg.hotkey.color_copy_key = vk,
+    ),
+    KeyRowSpec::plain(
+        RowId::HotkeyExit,
+        K::KeyExit,
+        KeyGroup::Capture,
+        |hk, _| (hk.exit_key, 0),
+        |cfg, vk, _| cfg.hotkey.exit_key = vk,
     ),
     // ── 子页签「输出」─────────────────────────────────────────────
     // 保存 / 快速保存（OUT-2 / ADR 0041）：覆盖层内生效的带修饰键组合，
@@ -187,6 +215,17 @@ pub const KEY_ROWS: [KeyRowSpec; 23] = [
         KeyGroup::Tools,
         |_, tk| (tk.watermark, 0),
         |cfg, vk, _| cfg.tool_keys.watermark = vk,
+    ),
+    KeyRowSpec::hotkey(
+        RowId::HotkeyDropToggle,
+        K::KeyDropToggle,
+        KeyGroup::Drop,
+        false,
+        |hk, _| (hk.toggle_drop_key, hk.toggle_drop_modifiers),
+        |cfg, vk, mods| {
+            cfg.hotkey.toggle_drop_key = vk;
+            cfg.hotkey.toggle_drop_modifiers = mods;
+        },
     ),
     KeyRowSpec::hotkey(
         RowId::HotkeyClearDrop,

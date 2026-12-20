@@ -69,13 +69,17 @@ pub struct Canvas {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// 成功拼入一段。`offset` 本帧相对上一帧滚动像素（>0 向下），`rows` 新增行数。
-    Appended { offset: i32, rows: u32 },
+    Appended {
+        offset: i32,
+        rows: u32,
+    },
     /// 无位移（到页底或用户未滚）。
     Still,
     /// 定位失败（画面变化太快 / 内容不连续）。
     Failed,
     /// 已达高度上限。
     Limit,
+    StorageError,
 }
 
 impl Canvas {
@@ -94,7 +98,7 @@ impl Canvas {
             footer: Vec::new(),
             footer_h: 0,
             params,
-            max_height,
+            max_height: max_height.min(super::PNG_MAX),
             still_run: 0,
             fail_changed_run: 0,
             content_rows: 0,
@@ -126,8 +130,14 @@ impl Canvas {
         // 首帧推入：整帧先入画布。页眉/页脚留到第一次真实滚动时再检测
         //（此刻用户通常还没滚动，两帧完全相同，检测不出来）。
         if let Some(first) = self.first.take() {
-            self.rows.append(&first, 0, h);
+            let take = h.min(self.max_height);
+            if self.rows.insert(&first, 0, take, &[], false).is_err() {
+                return Step::StorageError;
+            }
             self.content_rows = self.rows.height();
+            if take == self.max_height {
+                return Step::Limit;
+            }
             self.prev_sigs = Signs::new(&first, self.w, h);
             self.prev = first;
         }

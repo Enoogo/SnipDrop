@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 取色的输入接线（issue #255 / ADR 0055）：鼠标移动采样、Shift 切格式、`C` 复制并退出。
-//!
-//! 按键分流只覆盖 `Mode::Move` 态（`picker_shown()` 为真），绘制态完全不受影响：
-//! - `Shift` 在移动态没有别的职责（绘制约束键只在 `Draw` 态画草稿时生效），
-//!   所以 issue 建议的「Shift 切格式」不会与 45° 吸附 / 正圆冲突；
-//! - `C`（无修饰键）当前空闲；`Ctrl+C` 仍是「复制截图并退出」，两者因修饰键不同而共存。
-//!   不进设置面板键帽表（否则键帽行从 21 项继续膨胀），与 ADR 0032 的 `Del` / `Backspace` 同取舍：
-//!   绘制态按 `C` 仍是工具切换（用户可把工具键改成 C）。
-//!
-//! 复制后 `close()` 退出——用户明确要求「取值就退出」，因此也不弹 toast（窗口那一刻就没了）。
+//! CAP-2 取色。按键由覆盖层统一分发，松开格式键才切换，复制后退出。
 
 use super::super::Overlay;
 use super::super::geometry::union_rect;

@@ -54,6 +54,29 @@ pub(in crate::settings::panel) fn layout(s: f32, cfg: &ToolbarConfig, offset: us
     }
 }
 
+pub(in crate::settings::panel) fn menu_rows(s: f32, cfg: &crate::settings::MenuConfig, items: &mut Vec<Item>) {
+    let x = ((NAV_W + PAD) as f32 * s) as i32;
+    let w = ((W - PAD - 8) as f32 * s) as i32 - x;
+    let h = row_h(s);
+    let mut y = top(s);
+    for action in cfg.items() {
+        let mut row = mk_toggle_cell(RowId::Menu(action), action.label(), x, y, w, h, s);
+        row.label_pad = (80. * s) as i32;
+        row.hover = row.rect;
+        items.push(Item::Row(row));
+        y += h;
+    }
+    items.push(Item::Row(mk_toggle_cell(
+        RowId::DropWheel,
+        crate::i18n::SettingsKey::DropWheel.text(),
+        x,
+        y + h / 2,
+        w,
+        h,
+        s,
+    )));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -51,6 +51,7 @@ impl crate::overlay::Overlay {
             self.commit_draft();
             return;
         }
+        self.precision.ratio = None;
         let was_dragging = self.drag.take().is_some();
         let new = match self.selection {
             Some(sel) if sel.w < 2 || sel.h < 2 => None, // 误触，放弃

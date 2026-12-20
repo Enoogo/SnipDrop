@@ -33,6 +33,7 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
     let header = match panel.section {
         Section::Hotkeys => Some(K::KeyModifierNote),
         Section::Toolbar => Some(K::ToolbarFooterHint),
+        Section::Menu => Some(K::MenuHelp),
         Section::Drop => Some(K::DropMoveHint),
         _ => None,
     };
@@ -42,6 +43,13 @@ fn icons(panel: &Panel, layout: &Layout) -> Vec<(K, SelRect)> {
     for item in &layout.items {
         let Item::Row(r) = item else { continue };
         let k = match r.id {
+            RowId::PinFrame => K::PinStyleHelp,
+            RowId::WheelMode => K::WheelHelp,
+            RowId::DropTimeout => K::DropTimeoutHelp,
+            RowId::HotkeyRatio => K::KeyRatioHelp,
+            RowId::HotkeyColorFormat => K::KeyFormatHelp,
+            RowId::HotkeyColorCopy => K::KeyCopyHelp,
+            RowId::HotkeyExit => K::KeyExitHelp,
             RowId::OpenLogFolder => K::LogHelp,
             RowId::QuickDir => K::DirHelp,
             RowId::DropEnabled => K::DropSaveHint,

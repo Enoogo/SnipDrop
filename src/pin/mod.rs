@@ -180,6 +180,12 @@ pub fn apply_edit(hwnd: HWND, pixmap: Pixmap) {
 
 /// 导出贴图内容像素（右键「另存为」用）：去边框扩展、premultiplied → straight。
 pub fn export_content(hwnd: HWND) -> Option<Pixmap> {
+    if drop::edit::contains(hwnd) {
+        return drop::edit::read(hwnd).map(|v| v.4);
+    }
+    if !pins().contains(&(hwnd.0 as usize)) {
+        return None;
+    }
     unsafe { dib::pin_from(hwnd)?.export_content() }
 }
 

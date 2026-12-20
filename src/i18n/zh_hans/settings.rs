@@ -11,6 +11,35 @@ use crate::i18n::SettingsKey;
 pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
     use SettingsKey::*;
     match k {
+        NavMenu => "菜单",
+        PinReset => "重置贴图",
+        MenuHelp => "按住六点手柄拖动排序，右侧开关控制显示。重置贴图只出现在贴图上，整理缩略图只出现在悬浮窗上。",
+        PinCapture => "截图包含贴图",
+        DropCapture => "截图包含悬浮窗",
+        DropSlide => "滑动动画",
+        DropTimeout => "超时时间",
+        DropTimeoutHelp => {
+            "低速持续达标后开始计时。超时后松开鼠标，再次拖动并满足低速及持续时间条件才能投放。填 0 永不超时。"
+        }
+        PinFrame => "显示贴图边框",
+        PinWidth => "边框粗细",
+        PinColor => "边框颜色",
+        PinStyleHelp => {
+            "点击色块选色，或输入六位十六进制颜色，如 #1E90FF。粗细为 1 到 32 个像素。边框不随缩放改变，也不会写入图片。"
+        }
+        WheelMode => "滚轮操作",
+        WheelLevel => "切换吸附层级",
+        WheelSpeed => "调整鼠标灵敏度",
+        WheelHelp => "仅在截图时生效。向上滚动降低鼠标灵敏度，向下滚动逐级恢复，最高为原来的速度。",
+        KeyDropToggle => "开关 Drop",
+        KeyRatio => "方形截图",
+        KeyRatioHelp => "框选前按住可选正方形。框选中途按住可锁定当时的宽高比，松开恢复自由框选。",
+        KeyColorFormat => "切换颜色格式",
+        KeyColorCopy => "复制色值",
+        KeyExit => "退出截图",
+        KeyFormatHelp => "在截图过程中，框选前按一下可切换取色格式。与方形截图共用按键时，按住拖动只锁定比例。",
+        KeyCopyHelp => "仅在截图过程中使用。框选前复制光标下的色值。",
+        KeyExitHelp => "仅在截图过程中使用。放弃当前操作或退出截图。",
         NavGeneral => "通用",
         NavToolbar => "工具栏",
         NavHotkeys => "快捷键",
@@ -18,9 +47,7 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         NavAppearance => "外观",
         NavDrop => "Drop",
         DropWheel => "滚轮缩放缩略图",
-        DropMenu => "单击打开菜单",
         DropArrange => "整理缩略图",
-        DropMenuEdit => "编辑图片",
         KeyCopyDrop => "按住复制并保留缩略图",
         PinLocation => "贴图位置",
         ScaleLabel => "界面缩放",
@@ -32,9 +59,8 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         DropCaptureTitle => "截图与尺寸",
         DropLookTitle => "外观效果",
         DropPlaceTitle => "排列与拖放",
-        DropActionTitle => "鼠标与菜单",
+        DropActionTitle => "文件与截图",
         AboutCopyright => "版权所有 © 2026 Enoogo",
-        ToolbarDragHint => "拖动手柄调整组内工具或整组顺序",
         DropEnabled => "开启 Drop",
         DropEdit => "截图后显示编辑界面",
         DropMinEdge => "最小长边",
@@ -70,11 +96,11 @@ pub(in crate::i18n) fn settings(k: SettingsKey) -> &'static str {
         }
         DropSaveHint => "按「保存」页的设置快存截图，原图尺寸不变。",
         DropMoveHint => "直接拖动可移动缩略图。按 Esc 取消拖动。",
-        DropDismissHint => "关闭时，右键、点击叉号或按快捷键清空都会删除相应的快存文件。",
+        DropDismissHint => "关闭此项后，点叉号、从菜单关闭或清空缩略图会删除相应的快存文件。",
         DropFailed => "无法显示或拖放缩略图。请检查文件位置。",
 
         GeneralAutostart => "开机自启",
-        GeneralConfirmCancel => "连按两次 Esc / 右键退出",
+        GeneralConfirmCancel => "连按两次 Esc / 右键放弃编辑并退出",
         GeneralLanguage => "语言",
         GeneralPinOriginal => "截图原位置",
         GeneralPinCenter => "屏幕中央",

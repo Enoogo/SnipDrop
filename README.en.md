@@ -1,10 +1,10 @@
 <img src="Pictures/logo.png" width="84" align="right" alt="SnipDrop SD monogram">
 
-# SnipDrop 1.4.0
+# SnipDrop 1.5.0
 
 A single-file screenshot and annotation tool for Windows 10 and 11 x64. Press **Ctrl+Alt+S** to capture a region. Copy it, pin it for reference or drag the saved image into another app.
 
-[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.4.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.4.0/SnipDrop-v1.4.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.4.0) · [简体中文](README.md)
+[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop-v1.5.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.5.0) · [简体中文](README.md)
 
 ## First capture
 
@@ -13,7 +13,15 @@ A single-file screenshot and annotation tool for Windows 10 and 11 x64. Press **
 3. Drag the thumbnail to a folder or chat, pause for 300 ms and release. To annotate first, enable **Settings → Drop → Edit after capture**. To copy every capture to the clipboard, enable **Also copy to the clipboard** under **Save**.
 4. With Drop disabled, the editor opens after selection. Adjust the handles, press **Enter** or **Ctrl+C** to copy, use **Save** to choose a path or **Quick save** to use your template. Press Esc or right-click to back out.
 
-> **Upgrading from 1.3.0** — Quit the previous instance first. Your existing choices in `%APPDATA%\snipdrop\config-v2.toml` carry over, including your theme color and editing preferences. The new speed and duration settings replace the old hover settings. Check the save folder and Windows startup setting if the EXE has moved.
+> **Upgrading from 1.4.0** — Quit the previous instance first. Your existing choices in `%APPDATA%\snipdrop\config-v2.toml` carry over, including your theme color and editing preferences. The previous scroll height setting is ignored. Shortcut help starts off for new users. Existing preferences are retained. Check the save folder and Windows startup setting if the EXE has moved.
+
+## Selecting a region
+
+![Capture shortcuts](Pictures/capture-keys-en.png)
+
+Hold **Shift** before dragging for a square. Press it partway through a drag to preserve the current aspect ratio. Releasing it restores free selection. A tap cycles the color format. Under **Shortcuts → Capture** you can remap the square key, format key, copy-color key and exit key. The **i** buttons explain when these bindings apply.
+
+Under **General → Mouse wheel**, pick **Change snap level** or **Adjust pointer speed**. For precision, scroll up to slow the pointer in stages and down to restore the original speed. Speed changes apply only during selection and reset for each capture. Turn on **Show shortcut help** to see an expandable hint in the lower-left corner. **Snap to controls** needs **Snap to windows**.
 
 ## Drop
 
@@ -23,20 +31,29 @@ With Drop enabled, releasing a selection saves the full-size image and opens a t
 
 - **Move** a preview by dragging and releasing promptly. Press Esc to cancel.
 - **Drop** a file into Explorer, a chat or an upload area by stopping for **300 ms** before releasing. In **Drop → Placement and drag**, set a speed threshold in pixels per second and a low-speed duration. The default threshold of **0 px/s** requires a stationary pointer. Exceeding the threshold restarts the timer. The desktop also accepts drops.
+- **Timeout** starts once the low-speed duration is reached. With the default values, release between 300 ms and 1300 ms after stopping. After timeout, release the mouse and begin a fresh drag. Both the speed and duration conditions must be met again. Set the timeout to 0 to keep the release window open indefinitely.
+- **Slide animation** moves the capture into position while resizing it. Rounded corners appear gradually when enabled. Slide and dismissal animations can be switched independently.
+- **Capture thumbnails** is off by default. **Capture pins** is on by default. Both switches are under **Drop** and apply to existing windows.
 - **Check the target.** Explorer normally moves files. Copy-only targets keep the original. If the target refuses the file, the thumbnail remains where you released it.
-- **Dismiss** one thumbnail by right-clicking or hovering and clicking the translucent **×** at its top left. The shrink animation is on by default. Disable **Animate dismissal** for instant closing. Assign a shortcut under **Shortcuts → Drop** to clear all thumbnails.
+- **Dismiss** one thumbnail by choosing **Close** from its right-click menu or hovering and clicking the translucent **×** at its top left. The shrink animation is on by default. Disable **Animate dismissal** for instant closing. Assign a shortcut under **Shortcuts → Drop** to clear all thumbnails.
 
 > **Dismissing or clearing thumbnails deletes their linked quick-save files by default.** Turn on **Keep files on dismissal** to keep them. Disabling Drop or quitting preserves files. Clearing previews does not empty the folder.
 
 ### Click, zoom and reuse
 
-Scroll up over a thumbnail to enlarge it or down to shrink it. This affects only that preview. To disable this feature, turn off **Zoom with the wheel**.
+Scroll up over a thumbnail to enlarge it or down to shrink it. This affects only that preview. To disable this feature, turn off **Menu → Zoom with the wheel**. Both thumbnails and pins use nearest-neighbor enlargement to keep pixel edges crisp.
 
-Click a thumbnail to open its menu. The menu appears beside the image when space allows and minimizes overlap near screen edges. **Arrange thumbnails** puts the remaining thumbnails in capture order, starting at your chosen corner and filling rows or columns with no empty slots. **Edit image** loads the saved image. Annotate it, then press **Enter**, **Space** or **Save**. An edited copy with an `-edit` suffix becomes the new drag source. The original stays on disk. Esc cancels. Use the two switches below **Click to open menu** to hide individual entries.
+Right-click a thumbnail to open its menu. The menu appears beside the image when space allows and minimizes overlap near screen edges. **Arrange thumbnails** puts the remaining thumbnails in capture order, starting at your chosen corner and filling rows or columns with no empty slots. **Edit** loads the saved image. Annotate it, then press **Enter**, **Space** or **Save**. An edited copy with an `-edit` suffix becomes the new drag source. The original stays on disk. Esc cancels. Use **Copy** to copy the image or **Save** to save another copy. **Close all** affects only the current window type.
 
-![Both Drop shortcuts start unassigned](Pictures/drop-keys-en.png)
+![Shared menu settings](Pictures/menu-settings-en.png)
 
-**Reuse a capture.** Go to **Shortcuts → Drop → Hold to copy and keep**, click the key field and press and release Ctrl, or record a key combination. Hold the binding from the start of the drag until after releasing the mouse. SnipDrop requests a file copy and keeps the thumbnail for your next drop. A move-only target may reject the copy. Both Drop shortcuts start unassigned. Clearing all thumbnails honors the animation and file retention switches.
+Under **Menu**, drag the six dots beside a command to change its order and use the switch to show or hide it. **Reset all pins** restores the initial position and dimensions of every pin while retaining edits. It appears only on pins. **Arrange thumbnails** is specific to Drop.
+
+**Toggle Drop** under **Shortcuts → Drop** switches the feature on or off. Disabling it dismisses current thumbnails and leaves files in place.
+
+![All three Drop shortcuts start unassigned](Pictures/drop-keys-en.png)
+
+**Reuse a capture.** Go to **Shortcuts → Drop → Hold to copy and keep**, click the key field and press and release Ctrl, or record a key combination. Hold the binding from the start of the drag until after releasing the mouse. SnipDrop requests a file copy and keeps the thumbnail for your next drop. A move-only target may reject the copy. All three Drop shortcuts start unassigned. Clearing all thumbnails honors the animation and file retention switches.
 
 ### Thumbnail sizes
 
@@ -82,7 +99,7 @@ Under **Shortcuts**, click a key field and press the desired key combination. Ho
 
 Select a scrolling area and press **L** while the editor is open. If Drop is on, enable editing first. Scroll down manually with some overlap between views. Ctrl+Z removes the last segment. If stitching fails, scroll back a little and try smaller steps.
 
-Press **Enter** to copy and save a PNG in `%USERPROFILE%\Pictures\snipdrop`, **Ctrl+S** to save as, or **Esc** to cancel. The default height limit is 30,000 px. Logs are available under General.
+Press **Enter** to copy and save a PNG in `%USERPROFILE%\Pictures\snipdrop`, **Ctrl+S** to save as, or **Esc** to cancel. PNG export supports up to 2,147,483,647 pixels on a side, subject to available storage and system resources. Image segments beyond the 64 MiB memory budget use a temporary file. The PNG is streamed to disk. If the image is too large for the clipboard, use the saved file. Choose PNG for images that exceed JPEG or WebP dimensions. Logs are available under General.
 
 ## Saving
 
@@ -92,7 +109,7 @@ Quick saves go to `Temp` beside the EXE by default. Click the path to change it.
 
 ## Pinning and appearance
 
-![Double-click action in General](Pictures/general-en.png)
+![Capture wheel modes in General](Pictures/general-en.png)
 
 In **General**, choose whether to **copy** (default) or **pin** the selection when you double-click an empty part of it.
 
@@ -101,6 +118,8 @@ Set **General → Pinned image position** to **Original capture position** or **
 Use the pin button or the tray command to pin a clipboard image. Drag to reposition, scroll to zoom, and hold Ctrl while scrolling to adjust opacity. Press Space to annotate, then Space or Enter to apply. Right-click for edit, copy, save and close options. Double-click or press Esc to close.
 
 ![Theme and UI scale in dark mode](Pictures/appearance-en.png)
+
+The pin border starts at 1 px in blue (#1E90FF). Click the color swatch or enter a six-digit hex value. Choose a width from 1 to 32 px, or turn **Show pin border** off. The border keeps a fixed width when zooming and is excluded from copied and saved images.
 
 Choose system, light or dark mode from the **Theme** menu. Select one of eight theme colors. Blue is the default. The **UI scale** menu offers automatic or fixed scaling from 100% to 200%. Scaling affects controls only. For manual updates, visit [Releases](https://github.com/Enoogo/SnipDrop/releases).
 
@@ -112,4 +131,4 @@ Open **Settings → About** to see the version, copyright, license and GitHub re
 
 ![About SnipDrop](Pictures/about-en.png)
 
-Released under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.4.0).
+Released under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.5.0).

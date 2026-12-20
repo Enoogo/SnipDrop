@@ -9,7 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, ShowWindow,
 };
 
-use super::border::{self, BORDER_PAD};
+use super::border;
 use super::scale;
 use super::window::PinWindow;
 
@@ -21,7 +21,7 @@ impl PinWindow {
             let _ = GetWindowRect(self.hwnd(), &mut r);
             r
         };
-        let off = (self.pad as f32 * self.scale()).round() as i32;
+        let off = self.pad as i32;
         let w = (self.scaled.width() as i32 - off * 2).max(1) as u32;
         let h = (self.scaled.height() as i32 - off * 2).max(1) as u32;
         (rect.left + off, rect.top + off, w, h)
@@ -57,10 +57,9 @@ impl PinWindow {
         let raw = Pixmap::from_vec(data, size).ok_or_else(|| crate::i18n::OverlayKey::ErrorPinSize.text())?;
         let framed = border::with_border(&raw, show_border)
             .ok_or_else(|| crate::i18n::OverlayKey::ErrorPinBorderFailed.text())?;
-        self.pad = if show_border { BORDER_PAD } else { 0 };
+        self.pad = if show_border { border::pad() } else { 0 };
         self.raw = raw;
-        self.scaled = framed.clone();
-        self.original = framed;
+        self.scaled = framed;
         let (w, h) = (self.scaled.width() as i32, self.scaled.height() as i32);
         let off = self.pad as i32; // 缩放已复位为 1
         unsafe {

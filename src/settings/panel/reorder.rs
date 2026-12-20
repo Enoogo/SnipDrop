@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     overlay::geometry::SelRect,
-    settings::{ToolbarConfig, ToolbarGroup},
+    settings::{Config, ToolbarGroup},
 };
 use windows::Win32::UI::{
     Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture},
@@ -53,7 +53,7 @@ impl State {
             .min(list::max_scroll());
     }
 
-    fn choose(&mut self, cfg: &ToolbarConfig, s: f32, x: i32, y: i32) {
+    fn choose(&mut self, cfg: &Config, s: f32, x: i32, y: i32) {
         let Some(source) = self.source() else {
             return;
         };
@@ -68,7 +68,17 @@ impl State {
         if i >= list::VISIBLE {
             return;
         }
-        let ids = list::order(cfg);
+        if matches!(source, RowId::Menu(_)) {
+            self.target = cfg
+                .menu
+                .items()
+                .get(i)
+                .copied()
+                .map(RowId::Menu)
+                .filter(|id| *id != source);
+            return;
+        }
+        let ids = list::order(&cfg.toolbar);
         let dest = ids[self.offset + i];
         let g = group(dest).unwrap();
         self.target = match source {
@@ -80,21 +90,34 @@ impl State {
         };
     }
 
-    pub(super) fn marker(&self, cfg: &ToolbarConfig) -> Option<(RowId, bool)> {
+    pub(super) fn marker(&self, cfg: &Config) -> Option<(RowId, bool)> {
         let (src, dest) = (self.source()?, self.target?);
-        let rows = list::order(cfg);
+        let rows = if matches!(src, RowId::Menu(_)) {
+            cfg.menu.items().into_iter().map(RowId::Menu).collect()
+        } else {
+            list::order(&cfg.toolbar)
+        };
         let index = |id| rows.iter().position(|r| *r == id);
         let after = index(src)? < index(dest)?;
         if after && let RowId::ToolbarGroup(g) = dest {
-            return Some((RowId::Toolbar(*cfg.slots(g).last()?), true));
+            return Some((RowId::Toolbar(*cfg.toolbar.slots(g).last()?), true));
         }
         Some((dest, after))
     }
 
-    fn commit(&mut self, cfg: &mut ToolbarConfig) -> bool {
+    fn commit(&mut self, cfg: &mut Config) -> bool {
         match (self.source(), self.target) {
-            (Some(RowId::ToolbarGroup(a)), Some(RowId::ToolbarGroup(b))) => cfg.move_group(a, b),
-            (Some(RowId::Toolbar(a)), Some(RowId::Toolbar(b))) => cfg.move_slot(a, b),
+            (Some(RowId::Menu(a)), Some(RowId::Menu(b))) => {
+                let mut order = cfg.menu.items();
+                let i = order.iter().position(|v| *v == a).unwrap();
+                let j = order.iter().position(|v| *v == b).unwrap();
+                order.remove(i);
+                order.insert(j, a);
+                cfg.menu.order = order;
+                true
+            }
+            (Some(RowId::ToolbarGroup(a)), Some(RowId::ToolbarGroup(b))) => cfg.toolbar.move_group(a, b),
+            (Some(RowId::Toolbar(a)), Some(RowId::Toolbar(b))) => cfg.toolbar.move_slot(a, b),
             _ => false,
         }
     }
@@ -126,7 +149,7 @@ fn update(panel: &mut Panel, x: i32, y: i32) {
             let pos = (y - grab - track.y).clamp(0, travel);
             panel.reorder.offset = ((pos * list::max_scroll() as i32 + travel / 2) / travel) as usize;
         }
-        Some(Drag::Move { .. }) => panel.reorder.choose(&panel.config.toolbar, panel.scale, x, y),
+        Some(Drag::Move { .. }) => panel.reorder.choose(&panel.config, panel.scale, x, y),
         None => {}
     }
 }
@@ -137,7 +160,7 @@ fn begin(panel: &mut Panel, x: i32, y: i32) -> bool {
     if y < track.y || y >= track.y + track.h {
         return false;
     }
-    if (x - track.x - track.w / 2).abs() <= (9. * s) as i32 {
+    if panel.section == Section::Toolbar && (x - track.x - track.w / 2).abs() <= (9. * s) as i32 {
         let grab = if y >= thumb.y && y < thumb.y + thumb.h {
             y - thumb.y
         } else {
@@ -151,14 +174,21 @@ fn begin(panel: &mut Panel, x: i32, y: i32) -> bool {
             return false;
         }
         let i = panel.reorder.offset + ((y - track.y) / list::row_h(s)) as usize;
-        let source = list::order(&panel.config.toolbar)[i];
+        let source = if panel.section == Section::Menu {
+            let Some(&action) = panel.config.menu.items().get(i - panel.reorder.offset) else {
+                return false;
+            };
+            RowId::Menu(action)
+        } else {
+            list::order(&panel.config.toolbar)[i]
+        };
         panel.reorder.pressed_y = y;
         panel.reorder.drag = Some(Drag::Move { source, x, y });
     }
     panel.hover = None;
     unsafe {
         let _ = SetCapture(panel.hwnd);
-        if panel.reorder.source().is_some() {
+        if panel.section == Section::Toolbar && panel.reorder.source().is_some() {
             let _ = SetTimer(Some(panel.hwnd), TIMER, 115, None);
         }
     }
@@ -166,7 +196,10 @@ fn begin(panel: &mut Panel, x: i32, y: i32) -> bool {
 }
 
 pub(super) fn message(panel: &mut Panel, msg: u32, wp: usize, lp: isize) -> bool {
-    if panel.section != Section::Toolbar || panel.help.is_some() {
+    if !matches!(panel.section, Section::Toolbar | Section::Menu)
+        || panel.help.is_some()
+        || panel.section == Section::Menu && matches!(msg, WM_TIMER | WM_MOUSEWHEEL)
+    {
         return false;
     }
     let (x, y) = (lp as i16 as i32, (lp >> 16) as i16 as i32);
@@ -205,7 +238,7 @@ pub(super) fn message(panel: &mut Panel, msg: u32, wp: usize, lp: isize) -> bool
             }
             if msg == WM_LBUTTONUP {
                 update(panel, x, y);
-                panel.config_dirty |= panel.reorder.commit(&mut panel.config.toolbar);
+                panel.config_dirty |= panel.reorder.commit(&mut panel.config);
             }
             panel.reorder.drag = None;
             panel.reorder.target = None;
@@ -226,8 +259,26 @@ mod tests {
     use super::*;
     use crate::settings::ToolbarSlot as S;
     #[test]
+    fn menu_moves_are_independent_of_toolbar_scroll() {
+        use crate::settings::MenuAction::*;
+        let mut cfg = Config::default();
+        let mut state = State {
+            offset: 8,
+            drag: Some(Drag::Move {
+                source: RowId::Menu(Edit),
+                x: 220,
+                y: 70,
+            }),
+            ..Default::default()
+        };
+        state.choose(&cfg, 1., 220, 64 + 45 * 4 + 20);
+        assert_eq!(state.marker(&cfg), Some((RowId::Menu(Arrange), true)));
+        assert!(state.commit(&mut cfg));
+        assert_eq!(cfg.menu.items()[4], Edit);
+    }
+    #[test]
     fn drags_only_reorder_peers_and_can_move_whole_groups() {
-        let mut cfg = ToolbarConfig::default();
+        let mut cfg = Config::default();
         let mut state = State::default();
         let y = |i| list::top(1.) + list::row_h(1.) * i + 20;
         let slot = RowId::Toolbar(S::Move);
@@ -238,7 +289,7 @@ mod tests {
         });
         state.choose(&cfg, 1., 220, y(6));
         assert!(state.commit(&mut cfg));
-        assert_eq!(cfg.slots(ToolbarGroup::Tools)[5], S::Move);
+        assert_eq!(cfg.toolbar.slots(ToolbarGroup::Tools)[5], S::Move);
         state.scroll(10);
         state.choose(&cfg, 1., 220, y(4));
         assert!(!state.commit(&mut cfg));
@@ -250,8 +301,8 @@ mod tests {
         state.scroll(100);
         state.choose(&cfg, 1., 220, y(10));
         assert!(state.commit(&mut cfg));
-        assert_eq!(cfg.groups()[4], ToolbarGroup::Tools);
-        assert_eq!(cfg.slots(ToolbarGroup::Tools)[5], S::Move);
-        assert!(cfg.hidden.is_empty());
+        assert_eq!(cfg.toolbar.groups()[4], ToolbarGroup::Tools);
+        assert_eq!(cfg.toolbar.slots(ToolbarGroup::Tools)[5], S::Move);
+        assert!(cfg.toolbar.hidden.is_empty());
     }
 }

@@ -38,6 +38,18 @@ fn drop_overlap_reflow_and_cleanup() {
     };
     let (a, file1) = add(1, cfg);
     let (b, file2) = add(2, cfg);
+    let affinity = |id| {
+        let mut flags = 0;
+        unsafe {
+            GetWindowDisplayAffinity(id, &mut flags).unwrap();
+        }
+        flags
+    };
+    assert_eq!(affinity(a), WDA_EXCLUDEFROMCAPTURE.0);
+    cfg.capturable = true;
+    configure(cfg);
+    assert_eq!(affinity(a), WDA_NONE.0);
+    assert_eq!(affinity(b), WDA_NONE.0);
     moved(a, 120, 85);
     let placed = rect(a);
     let before = rect(b);
@@ -74,9 +86,7 @@ fn drop_overlap_reflow_and_cleanup() {
     configure(cfg);
     repel::push(a, after.left - before.left, after.top - before.top);
     assert_eq!(rect(b), after);
-    unsafe {
-        SendMessageW(a, WM_RBUTTONUP, Some(WPARAM(0)), Some(LPARAM(0)));
-    }
+    close::request(a);
     assert!(!file1.exists());
     assert!(file2.exists() && file3.exists());
     let mut app = crate::app::App {
@@ -96,15 +106,13 @@ fn drop_overlap_reflow_and_cleanup() {
     cfg.keep_files = true;
     let (d, file4) = add(4, cfg);
     let (_, file5) = add(5, cfg);
-    unsafe {
-        SendMessageW(d, WM_RBUTTONUP, Some(WPARAM(0)), Some(LPARAM(0)));
-    }
+    close::request(d);
     clear();
     assert!(visible_for_test().is_empty());
     for file in [file4, file5] {
         std::fs::remove_file(file).unwrap();
     }
-    // 真实分层窗口验证：悬停后按下再松开，与右键走同一项文件策略。
+    // 真实分层窗口验证：悬停后按下再松开，与菜单关闭走同一项文件策略。
     for (i, button, keep, animated) in [(6, true, false, false), (7, true, true, true), (8, false, false, true)] {
         cfg.animate_close = animated;
         cfg.keep_files = keep;
@@ -126,7 +134,7 @@ fn drop_overlap_reflow_and_cleanup() {
             assert!(path.exists());
             send(WM_LBUTTONUP);
         } else {
-            send(WM_RBUTTONUP);
+            close::request(hwnd);
         }
         if animated {
             assert!(close::closing(hwnd));

@@ -58,7 +58,7 @@ impl crate::overlay::Overlay {
 
         let new = if phase == Phase::Selecting {
             // 框选阶段：以按下点为锚点拉伸矩形
-            SelRect::normalized(orig.x, orig.y, x, y)
+            crate::overlay::precision::constrained(orig, x, y, max_x, max_y, self.precision.ratio)
         } else {
             match handle {
                 Handle::Move => {

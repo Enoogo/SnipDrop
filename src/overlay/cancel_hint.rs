@@ -32,6 +32,7 @@ pub(super) const TIMER_ID: usize = 3;
 /// 右键的键标识（右键没有 VK，取 `VK_RBUTTON` 的值，仅用于区分退出键）。
 pub(super) const KEY_RBUTTON: u32 = 0x02;
 /// Esc 的键标识。
+#[cfg(test)]
 pub(super) const KEY_ESCAPE: u32 = 0x1B;
 
 /// 提醒底色（琥珀）与文字色：不透明、在任意截图内容上都醒目，不随主题变化。
@@ -172,10 +173,11 @@ pub(super) fn fade_alpha(elapsed_ms: f32) -> f32 {
 /// 提示文案：随退出键与「截图 / 贴图编辑」模式变化。
 pub(super) fn hint_text(key: u32, editing: bool) -> String {
     use crate::i18n::{self, OverlayKey as O};
+    let name = crate::settings::hotkey::vk_name(key);
     let k = if key == KEY_RBUTTON {
         O::CancelKeyRightButton.text()
     } else {
-        "Esc"
+        &name
     };
     let template = if editing {
         O::CancelHintEditing.text()

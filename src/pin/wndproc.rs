@@ -48,7 +48,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
         }
         // 右键菜单（PIN-4）
         WM_RBUTTONUP => {
-            super::menu::on_context_menu(win);
+            super::menu::on_context_menu(hwnd);
             LRESULT(0)
         }
         WM_MOUSEWHEEL => {

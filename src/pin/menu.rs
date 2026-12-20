@@ -1,77 +1,86 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! 贴图右键菜单（PIN-4）：编辑、复制、保存、关闭、关闭全部。
-//! 导出像素：去除阴影扩展、premultiplied → straight 还原（经 `pixmap_of`）。
-
+//! PIN-3 / OUT-5 两种窗口进入同一套右键菜单，嵌套消息循环结束后重新校验句柄。
 use crate::app::popmenu;
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use crate::settings::{MenuAction as A, MenuConfig};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use super::window::PinWindow;
+thread_local! {pub(super) static MENU:std::cell::RefCell<MenuConfig>=Default::default();}
 
-const IDM_PIN_EDIT: usize = 41005;
-const IDM_PIN_COPY: usize = 41001;
-const IDM_PIN_SAVE: usize = 41002;
-const IDM_PIN_CLOSE: usize = 41003;
-const IDM_PIN_CLOSE_ALL: usize = 41004;
-
-/// 显示右键菜单并分发动作（使用共享弹出菜单）。
-pub(super) fn on_context_menu(win: &mut PinWindow) {
-    use crate::i18n::OverlayKey as O;
-    let hwnd = win.hwnd();
-    let items = [
-        (IDM_PIN_EDIT, O::PinMenuEdit, false),
-        (IDM_PIN_COPY, O::PinMenuCopy, false),
-        (IDM_PIN_SAVE, O::PinMenuSave, false),
-        (IDM_PIN_CLOSE, O::PinMenuClose, true),
-        (IDM_PIN_CLOSE_ALL, O::PinMenuCloseAll, false),
-    ]
-    .into_iter()
-    .map(|(id, label, separator_before)| popmenu::Item {
-        id,
-        text: label.text(),
-        separator_before,
-    })
-    .collect();
-    let Some(selected) = popmenu::popup(hwnd, items, crate::theme::menu_theme()) else {
-        return;
-    };
-    if !unsafe { IsWindow(Some(hwnd)) }.as_bool() {
+pub(super) fn on_context_menu(hwnd: HWND) {
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut rect) }.is_ok() {
+        show(hwnd, rect, false);
+    }
+}
+pub(super) fn show(hwnd: HWND, rect: RECT, thumb: bool) {
+    let order = MENU.with_borrow(|cfg| cfg.visible(thumb));
+    if order.is_empty() {
         return;
     }
-    match selected {
-        // 进入标注编辑（ADR 0028，issue #56）：与贴图内按空格等价
-        IDM_PIN_EDIT => super::request_edit(hwnd),
-        IDM_PIN_COPY => {
-            if let Some(pm) = win.export_content() {
+    let items = order
+        .iter()
+        .enumerate()
+        .map(|(i, a)| popmenu::Item {
+            id: a.command(),
+            text: a.label(),
+            separator_before: i > 0
+                && matches!(a, A::Close | A::CloseAll)
+                && !matches!(order[i - 1], A::Close | A::CloseAll),
+        })
+        .collect();
+    let Some(id) = popmenu::popup_avoiding(hwnd, items, crate::theme::menu_theme(), Some(rect)) else {
+        return;
+    };
+    if !(if thumb {
+        super::drop::edit::contains(hwnd)
+    } else {
+        super::pins().contains(&(hwnd.0 as usize))
+    }) {
+        return;
+    }
+    let Some(action) = order.iter().find(|a| a.command() == id) else {
+        return;
+    };
+    match action {
+        A::Edit => super::request_edit(hwnd),
+        A::Copy => {
+            if let Some(pm) = super::export_content(hwnd) {
                 std::thread::spawn(move || {
                     if let Err(e) = crate::output::copy_to_clipboard(&pm) {
                         crate::app::message_box(
                             crate::app::main_window(),
-                            &crate::i18n::fill(crate::i18n::OverlayKey::PinCopyFailed.text(), &[("e", &e.to_string())]),
+                            &crate::i18n::fill(crate::i18n::OverlayKey::PinCopyFailed.text(), &[("e", &e)]),
                             MB_OK | MB_ICONERROR,
                         );
                     }
                 });
             }
         }
-        IDM_PIN_SAVE => {
-            // 另存为（OUT-2）：交主窗口弹原生对话框（App 持有配置，可记住上次格式与目录）
-            let _ = unsafe {
-                let Ok(main) = FindWindowW(crate::app::WINDOW_CLASS, None) else {
-                    return;
-                };
-                PostMessageW(
+        A::Save => unsafe {
+            if let Ok(main) = FindWindowW(crate::app::WINDOW_CLASS, None) {
+                let _ = PostMessageW(
                     Some(main),
                     crate::app::WM_PIN_SAVE_REQUEST,
                     WPARAM(hwnd.0 as usize),
                     LPARAM(0),
-                )
-            };
+                );
+            }
+        },
+        A::Arrange => super::drop::actions::arrange(),
+        A::Reset => {
+            let handles = super::pins().clone();
+            for h in handles {
+                if let Some(w) = unsafe { super::dib::pin_from(HWND(h as *mut _)) } {
+                    w.reset();
+                }
+            }
         }
-        IDM_PIN_CLOSE => {
-            let _ = unsafe { PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) };
-        }
-        IDM_PIN_CLOSE_ALL => super::close_all(),
-        _ => {}
+        A::Close if thumb => super::drop::close::request(hwnd),
+        A::Close => unsafe {
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+        },
+        A::CloseAll if thumb => super::drop::clear(),
+        A::CloseAll => super::close_all(),
     }
 }

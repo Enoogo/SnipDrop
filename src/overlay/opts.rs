@@ -13,6 +13,8 @@ pub struct OverlayOpts {
     pub tool_keys: crate::settings::ToolKeys,
     /// 长截图键（默认 L，设置面板可改）。
     pub longshot_key: u32,
+    pub local_keys: crate::settings::HotkeyConfig,
+    pub wheel_speed: bool,
     /// 全屏键（ADR 0040，默认未设置）：光标所在显示器的整屏作为选区。
     pub fullscreen_key: u32,
     /// 上次区域键（ADR 0040，默认未设置）：复用上次框选区域。
