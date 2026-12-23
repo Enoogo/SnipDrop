@@ -3,8 +3,8 @@
 //! （tiny-skia 绘制，见 `bar`）。键位：Enter 完成、Ctrl+S 另存为、Esc 取消、Ctrl+Z 撤销；
 //! 也可用鼠标点条上的按钮。定时器每 ~90ms 驱动 `Session::tick` 抓帧拼接。
 //!
-//! 用户自行在目标页面上滚动鼠标滚轮（不做自动滚动）；执行窗口用 `WS_EX_NOACTIVATE`
-//! 不抢焦点，键盘走注册到本窗口的全局热键。
+//! 用户可以手动滚动，也可以用状态条或 F7/F8 驱动自动滚轮。执行窗口用
+//! `WS_EX_NOACTIVATE` 不抢焦点，自动输入仍发送给启动时的目标窗口。
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{DeleteDC, DeleteObject, HBITMAP, HDC};
@@ -13,6 +13,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_CONTROL
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+use super::auto::AutoState;
 use super::bar::{self, Bar, Button};
 use super::border;
 use super::present::redraw;
@@ -31,6 +32,8 @@ pub(super) const HK_ENTER: i32 = 301;
 pub(super) const HK_ESC: i32 = 302;
 pub(super) const HK_UNDO: i32 = 303;
 pub(super) const HK_SAVE: i32 = 304;
+pub(super) const HK_AUTO_UP: i32 = 305;
+pub(super) const HK_AUTO_DOWN: i32 = 306;
 /// 每拍间隔（毫秒）。
 const TICK_MS: u32 = 90;
 
@@ -41,6 +44,8 @@ fn register_hotkeys(hwnd: HWND) {
         let _ = RegisterHotKey(Some(hwnd), HK_ESC, HOT_KEY_MODIFIERS(0), 0x1B);
         let _ = RegisterHotKey(Some(hwnd), HK_UNDO, MOD_CONTROL, 0x5A);
         let _ = RegisterHotKey(Some(hwnd), HK_SAVE, MOD_CONTROL, 0x53);
+        let _ = RegisterHotKey(Some(hwnd), HK_AUTO_UP, HOT_KEY_MODIFIERS(0), 0x76);
+        let _ = RegisterHotKey(Some(hwnd), HK_AUTO_DOWN, HOT_KEY_MODIFIERS(0), 0x77);
     }
 }
 
@@ -50,6 +55,8 @@ fn unregister_hotkeys(hwnd: HWND) {
         let _ = UnregisterHotKey(Some(hwnd), HK_ESC);
         let _ = UnregisterHotKey(Some(hwnd), HK_UNDO);
         let _ = UnregisterHotKey(Some(hwnd), HK_SAVE);
+        let _ = UnregisterHotKey(Some(hwnd), HK_AUTO_UP);
+        let _ = UnregisterHotKey(Some(hwnd), HK_AUTO_DOWN);
     }
 }
 
@@ -83,6 +90,8 @@ pub(super) struct Win {
     pub(super) done: bool,
     /// 用户通过「另存为」选定的路径（None = 未另存，完成后走自动保存）。
     pub(super) save_as: Option<std::path::PathBuf>,
+    /// 自动滚动状态，None 表示手动模式。
+    pub(super) auto: AutoState,
     /// 保存偏好快照（文件名模板 / 上次格式 / 上次目录）。
     pub(super) save: crate::settings::SavePrefs,
 }
@@ -230,6 +239,7 @@ pub fn run(
             dirty: true,
             done: false,
             save_as: None,
+            auto: AutoState::new(),
             save,
         });
         let raw = Box::into_raw(win);

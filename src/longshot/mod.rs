@@ -6,6 +6,7 @@
 //! `preview` 拼接结果预览窗。
 
 pub const PNG_MAX: u32 = i32::MAX as u32;
+mod auto;
 mod bar;
 mod border;
 // 日志目录给设置面板的「打开日志文件夹」用（SYS-9 / ADR 0046），故对外可见

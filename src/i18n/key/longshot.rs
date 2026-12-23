@@ -21,6 +21,8 @@ keys!(
         BarTipDone,
         /// 「取消」按钮气泡。
         BarTipCancel,
+        BarTipAutoUp,
+        BarTipAutoDown,
 
         /// 状态条：用户取消了。
         HintCancelled,

@@ -6,10 +6,11 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use super::auto::Direction;
 use super::bar::Button;
 use super::present::{ctrl_down, redraw, win_from};
 use super::tip::{DELAY_MS as TIP_DELAY_MS, TIMER_ID as TIP_TIMER};
-use super::window::{HK_ENTER, HK_ESC, HK_SAVE, HK_UNDO, TIMER_ID, Win};
+use super::window::{HK_AUTO_DOWN, HK_AUTO_UP, HK_ENTER, HK_ESC, HK_SAVE, HK_UNDO, TIMER_ID, Win};
 
 /// 鼠标移出窗口（`WM_MOUSELEAVE`，0x02A3）：windows crate 只在 `Win32::UI::Controls`
 /// 导出它，这里按 WinUser.h 的定义写死，不为一条消息多开一个 feature。
@@ -39,6 +40,8 @@ fn track_leave(hwnd: HWND) {
 
 /// 完成：先补抓一帧（用户滚动后立刻按 Enter 时，最后一屏还没被定时拍捕获），再收尾。
 fn finish(win: &mut Win) {
+    win.auto.stop();
+    win.bar.set_auto(None);
     win.session.tick();
     win.session.finished = true;
     win.done = true;
@@ -47,6 +50,8 @@ fn finish(win: &mut Win) {
 /// 另存为（LNG/OUT-2）：停下拼接 → 弹系统另存为对话框 → 记录路径。
 /// 用户取消时恢复拼接（已拼内容仍在画布上，可以继续滚动）。
 fn save_as(win: &mut Win, hwnd: HWND) {
+    win.auto.stop();
+    win.bar.set_auto(None);
     // 同 Enter：补抓最后一帧，否则最后一屏可能没拼进去
     win.session.tick();
     // 抓屏失败（画布不可用）：直接结束，不弹对话框（选了路径也存不出东西）
@@ -100,6 +105,34 @@ fn save_as(win: &mut Win, hwnd: HWND) {
     }
 }
 
+/// 切换自动滚动。首次点击会补抓首帧，保证滚轮输入不会发生在会话 seed 之前。
+fn toggle_auto(win: &mut Win, direction: Direction) {
+    if win.session.finished || win.session.cancelled {
+        return;
+    }
+    win.session.tick();
+    if win.session.finished || win.session.cancelled {
+        return;
+    }
+    win.auto.toggle(direction);
+    win.bar.set_auto(win.auto.direction);
+}
+
+/// 自动模式的一个定时拍。滚轮注入失败或连续定位失败时暂停，保留当前画布供用户手动修正。
+fn drive_auto(win: &mut Win) {
+    if !win.auto.active() {
+        return;
+    }
+    if !win.auto.inject_if_due() {
+        win.bar.set_auto(None);
+        return;
+    }
+    if win.session.finished || win.session.cancelled || !win.auto.accept_session_hint(&win.session) {
+        win.auto.stop();
+        win.bar.set_auto(None);
+    }
+}
+
 /// 窗口过程：定时抓帧拼接，按钮/键位驱动完成、另存为、撤销与取消。
 /// 窗口过程：定时抓帧拼接，按钮/键位驱动完成、另存为、撤销与取消。
 pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -123,7 +156,15 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                 return LRESULT(0);
             }
             if let Some(win) = win_from(hwnd) {
+                let auto_was_active = win.auto.active();
+                if auto_was_active {
+                    // 先发滚轮，再抓当前帧。目标页面的滚动动画由后续拍次自然吸收。
+                    let _ = win.auto.inject_if_due();
+                }
                 let changed = win.session.tick();
+                if auto_was_active {
+                    drive_auto(win);
+                }
                 if changed {
                     win.dirty = true;
                 }
@@ -156,9 +197,13 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                     Some(Button::SaveAs) => save_as(win, hwnd),
                     Some(Button::Done) => finish(win),
                     Some(Button::Cancel) => {
+                        win.auto.stop();
+                        win.bar.set_auto(None);
                         win.session.cancelled = true;
                         win.done = true;
                     }
+                    Some(Button::AutoUp) => toggle_auto(win, Direction::Up),
+                    Some(Button::AutoDown) => toggle_auto(win, Direction::Down),
                     None => {}
                 }
                 win.dirty = true;
@@ -213,6 +258,8 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                 match wparam.0 as u32 {
                     0x0D => finish(win),
                     0x1B => {
+                        win.auto.stop();
+                        win.bar.set_auto(None);
                         win.session.cancelled = true;
                         win.done = true;
                     }
@@ -235,11 +282,15 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARA
                 match wparam.0 as i32 {
                     HK_ENTER => finish(win),
                     HK_ESC => {
+                        win.auto.stop();
+                        win.bar.set_auto(None);
                         win.session.cancelled = true;
                         win.done = true;
                     }
                     HK_UNDO => win.session.undo(),
                     HK_SAVE => save_as(win, hwnd),
+                    HK_AUTO_UP => toggle_auto(win, Direction::Up),
+                    HK_AUTO_DOWN => toggle_auto(win, Direction::Down),
                     _ => {}
                 }
                 win.dirty = true;

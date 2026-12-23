@@ -57,6 +57,8 @@ icon_table! {
     // 状态图标：长截图状态条的取消；完成已统一为复制图标（与工具栏文件组一致）
     Check => "status/check.svg",
     Cross => "status/cross.svg",
+    AutoUp => "status/arrow_up.svg",
+    AutoDown => "status/arrow_down.svg",
     // 设置面板行内按钮（SYS-2）
     Delete => "panel/delete.svg",
     General => "panel/general.svg",

@@ -16,12 +16,13 @@ use crate::render::icon::{self, Icon};
 use crate::render::text as dwrite;
 use crate::theme::Palette;
 
+use super::auto::Direction;
 use super::session::Hint;
 
 /// 状态条高度基准值（物理像素）。
 const BAR_H_BASE: f32 = 40.0;
 /// 状态条最小宽度基准值（四个按钮 + 一行完整提示文字）。
-const BAR_MIN_W_BASE: f32 = 528.0;
+const BAR_MIN_W_BASE: f32 = 640.0;
 /// 状态条最大宽度基准值。
 const BAR_MAX_W_BASE: f32 = 760.0;
 /// 按钮边长基准值。
@@ -46,11 +47,22 @@ pub enum Button {
     Done,
     /// 取消。
     Cancel,
+    /// 自动向上滚动，再次点击暂停。
+    AutoUp,
+    /// 自动向下滚动，再次点击暂停。
+    AutoDown,
 }
 
 impl Button {
     /// 全部按钮（气泡缓冲区按最长文案预留尺寸用）。
-    pub(super) const ALL: [Button; 4] = [Button::Undo, Button::SaveAs, Button::Done, Button::Cancel];
+    pub(super) const ALL: [Button; 6] = [
+        Button::Undo,
+        Button::SaveAs,
+        Button::Done,
+        Button::Cancel,
+        Button::AutoUp,
+        Button::AutoDown,
+    ];
 
     /// 悬浮提示文案「名称 · 快捷键」，与普通截图工具栏的气泡同格式（EDT-10）。
     /// 快捷键是执行窗口注册的**硬编码**全局热键（见 `window::register_hotkeys`），
@@ -63,6 +75,8 @@ impl Button {
             // 否则容易被读成“只复制不结束”（与普通截图的复制按钮不同，那个才是只复制）
             Button::Done => (L::BarTipDone.text(), "Enter"),
             Button::Cancel => (L::BarTipCancel.text(), "Esc"),
+            Button::AutoUp => (L::BarTipAutoUp.text(), "F7"),
+            Button::AutoDown => (L::BarTipAutoDown.text(), "F8"),
         };
         format!("{label} · {key}")
     }
@@ -89,6 +103,7 @@ pub struct Bar {
     /// 按钮命中区：(矩形, 按钮)。
     hits: Vec<(SelRect, Button)>,
     help: bool,
+    auto: Option<Direction>,
 }
 
 impl Bar {
@@ -106,6 +121,10 @@ impl Bar {
         }
         self.help = !self.help;
         true
+    }
+
+    pub(super) fn set_auto(&mut self, direction: Option<Direction>) {
+        self.auto = direction;
     }
     /// 命中测试。`x`/`y` 为**客户区坐标**（相对状态条左上角）——
     /// `WM_LBUTTONDOWN` 的 lparam 就是这个坐标系，不能再减 `rect` 原点。
@@ -156,7 +175,14 @@ pub fn layout(vp_x: i32, vp_w: u32, vp_y: i32, vp_h: u32, screen_h: i32, ui: Ui)
     // 按钮从右往左排：取消、完成、另存为、撤销（命中区高度用整条高，点偏上下也能命中）
     let mut hits = Vec::new();
     let mut bx = bar_w - pad - btn;
-    for b in [Button::Cancel, Button::Done, Button::SaveAs, Button::Undo] {
+    for b in [
+        Button::Cancel,
+        Button::Done,
+        Button::SaveAs,
+        Button::Undo,
+        Button::AutoDown,
+        Button::AutoUp,
+    ] {
         hits.push((
             SelRect {
                 x: bx,
@@ -178,6 +204,7 @@ pub fn layout(vp_x: i32, vp_w: u32, vp_y: i32, vp_h: u32, screen_h: i32, ui: Ui)
         ui,
         hits,
         help: false,
+        auto: None,
     }
 }
 
@@ -192,7 +219,10 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
     for (r, button) in &bar.hits {
         // 悬停底色（与普通截图工具栏同一档 `row_hover`）——长截图状态条原先没有任何
         // 鼠标反馈，滑过按钮看不出来能不能点
-        if *button == Button::Done {
+        if *button == Button::Done
+            || bar.auto == Some(Direction::Up) && *button == Button::AutoUp
+            || bar.auto == Some(Direction::Down) && *button == Button::AutoDown
+        {
             rounded_rect(pixmap, btn_box(*r), ui.f(BTN_RADIUS_BASE), p.accent_soft, None);
         }
         if state.hover == Some(*button) {
@@ -205,6 +235,22 @@ pub fn render(pixmap: &mut Pixmap, bar: &Bar, state: &State, p: &Palette) {
             // （✓ 只能表达“结束”，看不出结果去了剪贴板）
             Button::Done => (Icon::Copy, p.accent),
             Button::Cancel => (Icon::Cross, p.icon),
+            Button::AutoUp => (
+                Icon::AutoUp,
+                if bar.auto == Some(Direction::Up) {
+                    p.accent
+                } else {
+                    p.icon
+                },
+            ),
+            Button::AutoDown => (
+                Icon::AutoDown,
+                if bar.auto == Some(Direction::Down) {
+                    p.accent
+                } else {
+                    p.icon
+                },
+            ),
         };
         let cx = r.x as f32 + r.w as f32 / 2.0;
         let cy = r.y as f32 + r.h as f32 / 2.0;
@@ -296,11 +342,13 @@ mod tests {
         let (bar_h, btn, pad, gap) = (ui.px(BAR_H_BASE), ui.px(BTN_BASE), ui.px(PAD_BASE), ui.px(4.0));
         let cy = bar_h / 2; // 客户区坐标（窗口 = 状态条矩形）
         let at = |i: i32| bar.rect.w - pad - i * (btn + gap) - btn / 2;
-        // 右侧四个按钮：取消在最右，向左依次完成、另存为、撤销
+        // 右侧六个按钮：取消在最右，自动滚动按钮位于撤销按钮左侧
         assert_eq!(bar.hit(at(0), cy), Some(Button::Cancel));
         assert_eq!(bar.hit(at(1), cy), Some(Button::Done));
         assert_eq!(bar.hit(at(2), cy), Some(Button::SaveAs));
         assert_eq!(bar.hit(at(3), cy), Some(Button::Undo));
+        assert_eq!(bar.hit(at(4), cy), Some(Button::AutoDown));
+        assert_eq!(bar.hit(at(5), cy), Some(Button::AutoUp));
         // 左侧空白（原模式按钮位置）无命中
         assert_eq!(bar.hit(pad + btn / 2, cy), None);
         // 中间空白无命中

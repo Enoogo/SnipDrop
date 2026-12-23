@@ -9,11 +9,13 @@ pub(in crate::i18n) fn longshot(k: crate::i18n::LongshotKey) -> &'static str {
         LargeSaved => "Saved the large image without copying it to the clipboard.\n{path}",
         // 最窄状态条（470px）只有 330px 放文字，这里刻意用短句而不是
         // 「Scroll the page · Press Enter to finish · Ctrl+S to save as…」（ADR 0047）。
-        BarIdle => "Scroll to capture · Enter to finish · Ctrl+S to save",
+        BarIdle => "Scroll or press F7/F8 · Enter to finish · Ctrl+S to save",
         BarTipUndo => "Undo",
         BarTipSaveAs => "Save as",
         BarTipDone => "Done (copy & save)",
         BarTipCancel => "Cancel",
+        BarTipAutoUp => "Auto scroll up (click again to pause)",
+        BarTipAutoDown => "Auto scroll down (click again to pause)",
 
         HintCancelled => "Canceled",
         HintFinished => "Finished",
