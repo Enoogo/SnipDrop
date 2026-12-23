@@ -70,19 +70,20 @@ pub(super) fn draw(pm: &mut Pixmap, panel: &Panel, layout: &Layout) {
     }
 }
 
-const CAPTURE: [(RowId, RowKind, K); 10] = [
+const CAPTURE: &[(RowId, RowKind, K)] = &[
     (RowId::DropEdit, RowKind::Toggle, K::DropEdit),
     (RowId::DropScale, RowKind::TextInput, K::DropScale),
     (RowId::DropMinEdge, RowKind::TextInput, K::DropMinEdge),
     (RowId::DropEnlarge, RowKind::Toggle, K::DropEnlarge),
     (RowId::DropEnlargeEdge, RowKind::TextInput, K::DropEnlargeEdge),
     (RowId::DropShadow, RowKind::Toggle, K::DropShadow),
-    (RowId::DropAnimate, RowKind::Toggle, K::DropAnimate),
-    (RowId::DropSlide, RowKind::Toggle, K::DropSlide),
     (RowId::DropRounded, RowKind::Toggle, K::DropRounded),
     (RowId::DropRadius, RowKind::TextInput, K::DropRadius),
+    (RowId::DropAnimate, RowKind::Toggle, K::DropAnimate),
+    (RowId::DropSlide, RowKind::Toggle, K::DropSlide),
+    (RowId::DropWheel, RowKind::Toggle, K::DropWheel),
 ];
-const INTERACTION: [(RowId, RowKind, K); 10] = [
+const INTERACTION: &[(RowId, RowKind, K)] = &[
     (RowId::DropCorner, RowKind::Select, K::DropCorner),
     (RowId::DropOrder, RowKind::Select, K::DropOrder),
     (RowId::DropOverlap, RowKind::Toggle, K::DropOverlap),
@@ -92,7 +93,6 @@ const INTERACTION: [(RowId, RowKind, K); 10] = [
     (RowId::DropTimeout, RowKind::TextInput, K::DropTimeout),
     (RowId::DropKeep, RowKind::Toggle, K::DropKeep),
     (RowId::DropCapture, RowKind::Toggle, K::DropCapture),
-    (RowId::PinCapture, RowKind::Toggle, K::PinCapture),
 ];
 
 pub(super) fn rows(y0: i32, s: f32, items: &mut Vec<Item>) {
@@ -112,10 +112,10 @@ pub(super) fn rows(y0: i32, s: f32, items: &mut Vec<Item>) {
     items.push(Item::Row(master));
     for (column, specs) in [CAPTURE, INTERACTION].into_iter().enumerate() {
         let x = left + column as i32 * (cell + gap);
-        for (i, (id, kind, label)) in specs.into_iter().enumerate() {
-            let top = 44. + 40. * i as f32 + if i < [5, 7][column] { 30. } else { 60. };
+        for (i, &(id, kind, label)) in specs.iter().enumerate() {
+            let top = 44. + 38. * i as f32 + if i < [5, 7][column] { 30. } else { 48. };
             let y = y0 + px(top);
-            let h = px(top + 40.) - px(top);
+            let h = px(top + 38.) - px(top);
             let mut row = controls::mk_row_tall(id, kind, label.text(), y, s, h);
             row.rect = SelRect { x, y, w: cell, h };
             row.label_pad = if matches!(id, RowId::DropEnlargeEdge | RowId::DropRadius | RowId::DropRepulsion) {

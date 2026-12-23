@@ -1,6 +1,6 @@
 [package]
 name = "snipdrop"
-version = "1.5.0"
+version = "1.5.1"
 edition = "2024"
 description = "SnipDrop：轻量原生截图与标注工具（Windows，纯 CPU 渲染）"
 license = "GPL-3.0-only"

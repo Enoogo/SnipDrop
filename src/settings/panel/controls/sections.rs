@@ -129,6 +129,7 @@ pub(super) fn section_rows(
                 items.push(Item::Row(r));
                 y += (ROW_H as f32 * s) as i32;
             }
+            push(RowId::PinCapture, RowKind::Toggle, K::PinCapture.text(), &mut y, items);
         }
         Section::Drop => super::super::drop_page::rows(y0, s, items),
     }

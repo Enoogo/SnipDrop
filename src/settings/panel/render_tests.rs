@@ -102,6 +102,7 @@ fn conditional_controls_and_numeric_inputs() {
     p.section = Section::Appearance;
     p.config.pin_border = false;
     assert!(disabled(&p, PinColor) && disabled(&p, PinWidth));
+    assert!(!disabled(&p, PinCapture));
     p.config.pin_border = true;
     for (id, value) in [(PinColor, "#4800cd"), (PinWidth, "3"), (DropTimeout, "0")] {
         if id == DropTimeout {

@@ -1,10 +1,10 @@
 <img src="Pictures/logo.png" width="84" align="right" alt="SnipDrop SD monogram">
 
-# SnipDrop 1.5.0
+# SnipDrop 1.5.1
 
 A single-file screenshot and annotation tool for Windows 10 and 11 x64. Press **Ctrl+Alt+S** to capture a region. Copy it, pin it for reference or drag the saved image into another app.
 
-[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop-v1.5.0-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.5.0) · [简体中文](README.md)
+[Download the EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.1/SnipDrop.exe) · [ZIP with both manuals](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.1/SnipDrop-v1.5.1-win-x64.zip) · [Release notes and checksums](https://github.com/Enoogo/SnipDrop/releases/tag/v1.5.1) · [简体中文](README.md)
 
 ## First capture
 
@@ -99,7 +99,7 @@ Under **Shortcuts**, click a key field and press the desired key combination. Ho
 
 Select a scrolling area and press **L** while the editor is open. If Drop is on, enable editing first. Scroll down manually with some overlap between views. Ctrl+Z removes the last segment. If stitching fails, scroll back a little and try smaller steps.
 
-Press **Enter** to copy and save a PNG in `%USERPROFILE%\Pictures\snipdrop`, **Ctrl+S** to save as, or **Esc** to cancel. PNG export supports up to 2,147,483,647 pixels on a side, subject to available storage and system resources. Image segments beyond the 64 MiB memory budget use a temporary file. The PNG is streamed to disk. If the image is too large for the clipboard, use the saved file. Choose PNG for images that exceed JPEG or WebP dimensions. Logs are available under General.
+Press **Enter** to copy and save a PNG in `%USERPROFILE%\Pictures\snipdrop`, **Ctrl+S** to save as, or **Esc** to cancel. PNG export supports up to 2,147,483,647 pixels on a side, subject to available storage and system resources. Version 1.5.1 also de-duplicates content when scrolling upward or revisiting an already captured region. Image segments beyond the 64 MiB memory budget use a temporary file. The PNG is streamed to disk. If the image is too large for the clipboard, use the saved file. Choose PNG for images that exceed JPEG or WebP dimensions. Logs are available under General.
 
 ## Saving
 
@@ -131,4 +131,4 @@ Open **Settings → About** to see the version, copyright, license and GitHub re
 
 ![About SnipDrop](Pictures/about-en.png)
 
-Released under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.5.0).
+Released under [GPL-3.0-only](LICENSE). See [third-party notices](THIRD-PARTY.md) and [versioned source](https://github.com/Enoogo/SnipDrop/tree/v1.5.1).

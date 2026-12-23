@@ -66,15 +66,6 @@ pub(in crate::settings::panel) fn menu_rows(s: f32, cfg: &crate::settings::MenuC
         items.push(Item::Row(row));
         y += h;
     }
-    items.push(Item::Row(mk_toggle_cell(
-        RowId::DropWheel,
-        crate::i18n::SettingsKey::DropWheel.text(),
-        x,
-        y + h / 2,
-        w,
-        h,
-        s,
-    )));
 }
 
 #[cfg(test)]

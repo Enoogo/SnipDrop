@@ -45,6 +45,10 @@ impl Canvas {
             self.rows.remove_bottom(b);
         }
         self.content_rows = self.rows.height();
+        // 固定区域从首帧画布剥离后，内容坐标重新以首个正文行作为 0。
+        self.doc_start = 0;
+        self.doc_end = i64::from(self.content_rows);
+        self.prev_top = 0;
     }
 
     pub(super) fn push_inner(&mut self, frame: &[u8], h: u32) -> Step {
@@ -61,13 +65,16 @@ impl Canvas {
         // 「画面变了却判没动」的判据，所以总得算。
         let chg = self.prev_sigs.changed_ratio(&ns, h);
         super::super::debug::log(&format!(
-            "push: offset={} start={} end={} confident={} fixed_top={} fixed_bottom={} info={} changed={:.0}%",
+            "push: offset={} start={} end={} confident={} fixed_top={} fixed_bottom={} doc=[{}, {}) prev_top={} info={} changed={:.0}%",
             m.offset,
             m.start,
             m.end,
             m.confident,
             self.header_h,
             self.footer_h,
+            self.doc_start,
+            self.doc_end,
+            self.prev_top,
             self.prev_sigs.info_rows(h),
             chg * 100.0
         ));
@@ -105,38 +112,99 @@ impl Canvas {
         self.still_run = 0;
         self.fail_changed_run = 0;
 
-        // 追加/前置新增内容（m.start/m.end 为全天坐标，已剔除固定区域）。
-        let rows = (m.end - m.start) as u32;
+        let content_h = h.saturating_sub(self.header_h + self.footer_h);
+        if content_h == 0 {
+            return Step::Failed;
+        }
+
+        // `locate` 给出的是相邻两帧之间的位移。把新帧换算到稳定的文档坐标后，
+        // 只取画布范围之外的部分。这样向上滚回已经拼过的内容不会重复前置，
+        // 再向下滚动时也只会追加真正越过右边界的新行。
+        let frame_top = self.prev_top + i64::from(m.offset);
+        let frame_end = frame_top + i64::from(content_h);
+        if frame_top > self.doc_end || frame_end < self.doc_start {
+            // 候选位移与现有画布没有重叠，宁可等待下一帧重新定位，也不制造空洞。
+            super::super::debug::log(&format!(
+                "reject: non-overlap frame=[{frame_top},{frame_end}) doc=[{}, {})",
+                self.doc_start, self.doc_end
+            ));
+            return Step::Failed;
+        }
+
+        let (prepend, mut frame_start, mut frame_end_row, mut doc_start, mut doc_end) = if m.offset < 0 {
+            let a = frame_top;
+            let b = self.doc_start.min(frame_end);
+            if a >= b {
+                (true, 0, 0, a, a)
+            } else {
+                (
+                    true,
+                    self.header_h + (a - frame_top) as u32,
+                    self.header_h + (b - frame_top) as u32,
+                    a,
+                    b,
+                )
+            }
+        } else {
+            let a = self.doc_end.max(frame_top);
+            let b = frame_end;
+            if a >= b {
+                (false, 0, 0, a, a)
+            } else {
+                (
+                    false,
+                    self.header_h + (a - frame_top) as u32,
+                    self.header_h + (b - frame_top) as u32,
+                    a,
+                    b,
+                )
+            }
+        };
+
+        let mut rows = frame_end_row.saturating_sub(frame_start);
         if rows == 0 {
             self.prev = frame.to_vec();
             self.prev_sigs = ns;
+            self.prev_top = frame_top;
             return Step::Still;
         }
         let remaining = self.max_height.saturating_sub(self.height());
         if remaining == 0 {
             return Step::Limit;
         }
-        let rows = rows.min(remaining);
-        let prepend = m.offset < 0;
+        if rows > remaining {
+            rows = remaining;
+            if prepend {
+                frame_start = frame_end_row - rows;
+                doc_start = doc_end - i64::from(rows);
+            } else {
+                frame_end_row = frame_start + rows;
+                doc_end = doc_start + i64::from(rows);
+            }
+        }
         // 粘滞侧栏（论坛的话题侧栏、时间轴、聊天窗左右栏）：真实滚过一大段后检测一次，
         // 之后拼入的行把那几列用相邻背景填平，否则侧栏会随每一段重复一遍。
         if self.masks.is_empty() && self.mask_tries < 3 && m.offset.unsigned_abs() >= MIN_MASK_SHIFT {
             self.mask_tries += 1;
             self.masks = stitch::static_columns(&self.prev, frame, self.w, h, self.header_h, self.footer_h);
         }
-        let (start, end) = if prepend {
-            (m.end - rows, m.end)
-        } else {
-            (m.start, m.start + rows)
-        };
-        if let Err(e) = self.rows.insert(frame, start, end, &self.masks, prepend) {
+        if let Err(e) = self
+            .rows
+            .insert(frame, frame_start, frame_end_row, &self.masks, prepend)
+        {
             super::super::debug::log(&format!("longshot storage: {e}"));
             return Step::StorageError;
         }
         self.content_rows = self.rows.height();
         self.segments.push((prepend, rows));
+        if prepend {
+            self.doc_start = doc_start;
+        } else {
+            self.doc_end = doc_end;
+        }
         self.prev = frame.to_vec();
         self.prev_sigs = ns;
+        self.prev_top = frame_top;
         if self.height() == self.max_height {
             Step::Limit
         } else {

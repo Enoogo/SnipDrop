@@ -61,6 +61,14 @@ pub struct Canvas {
     pub content_rows: u32,
     /// 段历史（撤销最后一段用）：(是否在顶部插入, 行数)。
     pub(super) segments: Vec<(bool, u32)>,
+    /// 已覆盖的文档坐标范围，左闭右开。坐标锚定在首个内容视口的顶部。
+    ///
+    /// `rows` 只保存这一范围内的像素。用户向回滚到已见区域时，帧仍会更新为
+    /// 新参考帧，但不会把范围内的行再次插入，从而避免往返滚动产生重复内容。
+    pub(super) doc_start: i64,
+    pub(super) doc_end: i64,
+    /// `prev` 帧内容区顶部对应的文档坐标。
+    pub(super) prev_top: i64,
     /// 已处理的帧数（只用于调试抽样落盘）。
     pub(super) pushes: u32,
 }
@@ -103,6 +111,9 @@ impl Canvas {
             fail_changed_run: 0,
             content_rows: 0,
             segments: Vec::new(),
+            doc_start: 0,
+            doc_end: 0,
+            prev_top: 0,
             pushes: 0,
         }
     }
@@ -135,6 +146,9 @@ impl Canvas {
                 return Step::StorageError;
             }
             self.content_rows = self.rows.height();
+            self.doc_start = 0;
+            self.doc_end = i64::from(self.content_rows);
+            self.prev_top = 0;
             if take == self.max_height {
                 return Step::Limit;
             }

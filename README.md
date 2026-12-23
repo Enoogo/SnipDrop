@@ -1,10 +1,10 @@
 <img src="Pictures/logo.png" width="84" align="right" alt="SnipDrop 黑底红白 SD 图标">
 
-# SnipDrop 1.5.0
+# SnipDrop 1.5.1
 
 **Windows 10 / 11 x64 截图、标注和文件拖放工具。** 用 `Ctrl+Alt+S` 框选，把截图复制到剪贴板、贴到屏幕上，或留成一张可以拖到其他应用的置顶缩略图。
 
-[下载单文件 EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop.exe) · [下载含图文手册的 ZIP](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.0/SnipDrop-v1.5.0-win-x64.zip) · [版本说明与校验值](https://github.com/Enoogo/SnipDrop/releases/tag/v1.5.0) · [English](README.en.md)
+[下载单文件 EXE](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.1/SnipDrop.exe) · [下载含图文手册的 ZIP](https://github.com/Enoogo/SnipDrop/releases/download/v1.5.1/SnipDrop-v1.5.1-win-x64.zip) · [版本说明与校验值](https://github.com/Enoogo/SnipDrop/releases/tag/v1.5.1) · [English](README.en.md)
 
 **1.5.0 操作速查**　轻按 `Shift` 切换色值格式，按住再拖选得到正方形。先拖出矩形再按住 `Shift`，就能保持当前宽高比继续调整。缩略图和贴图都用右键打开菜单。
 
@@ -167,7 +167,7 @@
 
 ![长截图状态条，依次是说明、撤销、另存为、完成和取消](Pictures/longshot.png)
 
-**长图请优先保存为 PNG。** 1.5.0 已移除 30,000 像素的限制。PNG 单边最多 2,147,483,647 像素。实际长度取决于系统可用资源、磁盘空间和看图软件。JPEG 和 WebP 的尺寸范围更小，遇到格式提示请改选 PNG。
+**长图请优先保存为 PNG。** 1.5.0 已移除 30,000 像素的限制。1.5.1 进一步修复了向上滚动和来回滚动时的重叠去重，已拼区域不会因为回看而重复插入。PNG 单边最多 2,147,483,647 像素。实际长度取决于系统可用资源、磁盘空间和看图软件。JPEG 和 WebP 的尺寸范围更小，遇到格式提示请改选 PNG。
 
 拼接内容超过 64 MiB 后，后续图段暂存到系统临时目录。按宽度 1920、高度 100,000 像素估算，未压缩数据约 732 MiB，请给系统临时目录和保存盘留出余量。导出时逐行写入 PNG。超大图片若无法安全放入 Windows 剪贴板，程序会提示文件位置，可直接使用保存的文件。
 
@@ -242,4 +242,4 @@ pwsh -NoProfile -File scripts/package.ps1
 
 ![关于 SnipDrop](Pictures/about.png)
 
-SnipDrop 1.5.0 采用 Material Design 3 的列表、开关、选择菜单和明暗色板，界面图标使用 [Material Symbols](https://github.com/google/material-design-icons)。SD 字标中的两个直角分别取自 S 的左上和 D 的右下。源代码按 **GPL-3.0-only** 发布。参见 [LICENSE](LICENSE)、[第三方组件声明](THIRD-PARTY.md) 与 [对应版本源码](https://github.com/Enoogo/SnipDrop/tree/v1.5.0)。
+SnipDrop 1.5.1 采用 Material Design 3 的列表、开关、选择菜单和明暗色板，界面图标使用 [Material Symbols](https://github.com/google/material-design-icons)。SD 字标中的两个直角分别取自 S 的左上和 D 的右下。源代码按 **GPL-3.0-only** 发布。参见 [LICENSE](LICENSE)、[第三方组件声明](THIRD-PARTY.md) 与 [对应版本源码](https://github.com/Enoogo/SnipDrop/tree/v1.5.1)。

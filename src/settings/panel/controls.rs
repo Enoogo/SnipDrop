@@ -511,6 +511,7 @@ mod tests {
                     RowId::PinFrame,
                     RowId::PinColor,
                     RowId::PinWidth,
+                    RowId::PinCapture,
                 ],
                 Section::About => vec![],
                 Section::Drop => vec![
@@ -521,10 +522,11 @@ mod tests {
                     RowId::DropEnlarge,
                     RowId::DropEnlargeEdge,
                     RowId::DropShadow,
-                    RowId::DropAnimate,
-                    RowId::DropSlide,
                     RowId::DropRounded,
                     RowId::DropRadius,
+                    RowId::DropAnimate,
+                    RowId::DropSlide,
+                    RowId::DropWheel,
                     RowId::DropCorner,
                     RowId::DropOrder,
                     RowId::DropOverlap,
@@ -534,13 +536,8 @@ mod tests {
                     RowId::DropTimeout,
                     RowId::DropKeep,
                     RowId::DropCapture,
-                    RowId::PinCapture,
                 ],
-                Section::Menu => crate::settings::MenuAction::ALL
-                    .into_iter()
-                    .map(RowId::Menu)
-                    .chain([RowId::DropWheel])
-                    .collect(),
+                Section::Menu => crate::settings::MenuAction::ALL.into_iter().map(RowId::Menu).collect(),
                 Section::Toolbar => {
                     // 组头 + 组内每个元素各一行（顺序即界面顺序，EDT-16）
                     let mut rows = Vec::new();

@@ -17,8 +17,10 @@ impl Canvas {
         };
         if prepend {
             self.rows.remove_top(rows);
+            self.doc_start += i64::from(rows);
         } else {
             self.rows.remove_bottom(rows);
+            self.doc_end -= i64::from(rows);
         }
         self.content_rows = self.rows.height();
         true

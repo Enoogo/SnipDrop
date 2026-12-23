@@ -171,6 +171,51 @@ fn canvas_stitches_down_scroll_with_fixed_header_footer() {
 }
 
 #[test]
+fn canvas_round_trip_with_fixed_regions_does_not_duplicate_content() {
+    let w = 64u32;
+    let hdr = 10u32;
+    let ftr = 8u32;
+    let content_total = 180u32;
+    let view_h = hdr + 60 + ftr;
+    let page = make_page(w, hdr, content_total, ftr);
+    let mut c = Canvas::new(w, params(), 30000);
+
+    c.seed(&frame_simple(&page, w, hdr, ftr, 0, view_h));
+    assert!(matches!(
+        c.push(&frame_simple(&page, w, hdr, ftr, 20, view_h), view_h),
+        Step::Appended { offset: 20, rows: 20 }
+    ));
+    let height = c.height();
+    // 回到内容坐标 10，范围仍然完全落在已见的正文里。
+    assert_eq!(
+        c.push(&frame_simple(&page, w, hdr, ftr, 10, view_h), view_h),
+        Step::Still
+    );
+    assert_eq!(c.height(), height);
+    // 再向下到 30，只新增正文末端尚未见过的 10 行。
+    assert_eq!(
+        c.push(&frame_simple(&page, w, hdr, ftr, 30, view_h), view_h),
+        Step::Appended { offset: 20, rows: 10 }
+    );
+    assert_eq!(c.height(), hdr + 90 + ftr);
+    let img = c.to_pixmap().unwrap();
+    assert_eq!(img.height(), hdr + 90 + ftr);
+    let stride = w as usize * 4;
+    for y in 0..10 {
+        let actual = &img.data()[y as usize * stride..(y as usize + 1) * stride];
+        let expected = &page[y as usize * stride..(y as usize + 1) * stride];
+        assert_eq!(actual, expected, "固定页眉第 {y} 行不应改变");
+    }
+    for y in 0..90 {
+        let actual_y = hdr + y;
+        let expected_y = hdr + y;
+        let actual = &img.data()[actual_y as usize * stride..(actual_y as usize + 1) * stride];
+        let expected = &page[expected_y as usize * stride..(expected_y as usize + 1) * stride];
+        assert_eq!(actual, expected, "固定区域往返后的正文第 {y} 行不应重复");
+    }
+}
+
+#[test]
 fn canvas_undo_removes_last_segment() {
     let w = 64u32;
     let hdr = 0u32;
@@ -215,6 +260,68 @@ fn canvas_prepends_on_up_scroll() {
             &page[po..po + w as usize * 4],
             "第 {y} 行"
         );
+    }
+}
+
+/// 往返滚动时，已经拼入画布的区域只作为重叠参考，不应再次插入。
+/// 这覆盖了「向下 → 向上回看 → 再向下」的真实操作路径。
+#[test]
+fn canvas_round_trip_does_not_duplicate_seen_rows() {
+    let w = 64u32;
+    let view_h = 60u32;
+    let page = make_page(w, 0, 400, 0);
+    let mut c = Canvas::new(w, params(), 30000);
+
+    c.seed(&view(&page, w, 100, view_h));
+    assert_eq!(
+        c.push(&view(&page, w, 140, view_h), view_h),
+        Step::Appended { offset: 40, rows: 40 }
+    );
+    assert_eq!(c.height(), 100, "向下滚动后应覆盖文档 [100, 200)");
+
+    // 回到已经拼过的 [120, 180)，只更新定位参考帧，不增加画布高度。
+    assert_eq!(c.push(&view(&page, w, 120, view_h), view_h), Step::Still);
+    assert_eq!(c.height(), 100, "回看已见区域不得重复前置");
+
+    // 再向下滚到 [160, 220)，只有 [200, 220) 是新内容。
+    assert_eq!(
+        c.push(&view(&page, w, 160, view_h), view_h),
+        Step::Appended { offset: 40, rows: 20 }
+    );
+    assert_eq!(c.height(), 120);
+    let img = c.to_pixmap().unwrap();
+    let stride = w as usize * 4;
+    for y in 0..img.height() {
+        let actual = &img.data()[y as usize * stride..(y as usize + 1) * stride];
+        let expected = &page[(100 + y) as usize * stride..(101 + y) as usize * stride];
+        assert_eq!(actual, expected, "往返拼接第 {y} 行不应重复或错位");
+    }
+}
+
+#[test]
+fn canvas_many_direction_changes_keep_one_contiguous_document() {
+    let w = 32u32;
+    let view_h = 80u32;
+    let page = make_page(w, 0, 500, 0);
+    let offsets = [100u32, 140, 180, 140, 100, 60, 100, 160, 220];
+    let mut c = Canvas::new(w, params(), 30000);
+    c.seed(&view(&page, w, offsets[0], view_h));
+    for pair in offsets.windows(2) {
+        let step = c.push(&view(&page, w, pair[1], view_h), view_h);
+        assert!(
+            matches!(step, Step::Appended { .. } | Step::Still),
+            "滚动 {} -> {} 应能定位：{step:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+    assert_eq!(c.height(), 240, "应覆盖唯一文档范围 [60, 300)");
+    let img = c.to_pixmap().unwrap();
+    let stride = w as usize * 4;
+    for y in 0..img.height() {
+        let actual = &img.data()[y as usize * stride..(y as usize + 1) * stride];
+        let expected = &page[(60 + y) as usize * stride..(61 + y) as usize * stride];
+        assert_eq!(actual, expected, "方向切换后第 {y} 行不应重复");
     }
 }
 
